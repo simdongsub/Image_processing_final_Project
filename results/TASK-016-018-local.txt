@@ -65,6 +65,7 @@ Colab/Drive 검증 (2026-12-04 KST):
   val summary/순위/패치: https://drive.google.com/drive/folders/1cVKwDv2fCA7uIvAg4BmDoHzz0-Es_CH0
 - 이 결과는 TASK-016~018 예비 검증이며, TASK-019의 공통 본실험 설정과
   네 구성 최종 test 비교를 대신하지 않음.
+
 test_noise_map_suppresses_edges_and_caps_mix (tests.test_pipeline.PipelineTests)
 TASK-016: 평탄부 잔차, 큰 에지, gain 및 mix 상한을 구분한다. ... ok
 test_both_applies_noise_after_brightness (tests.test_pipeline.PipelineTests)
@@ -74,3 +75,26 @@ TASK-018: 같은 가중치에서 밝기 혼합 뒤에 선택적 평활화한다.
 Ran 2 tests in 0.089s
 
 OK
+
+후속 분할·체크포인트 감사 (2026-12-04 KST): 위 none/noise 성능 수치는 무효
+- Drive none_seed0/last.pt의 data.pkl에 기록된 1에폭 train_loss=2.908301916989413,
+  val_loss=2.7952560981114707. 별도 history.json의 같은 값도 확인했다.
+  PR #7 none의 1에폭 2.9092 / 2.7686과 일치하지 않는다.
+  체크포인트: https://drive.google.com/file/d/1ZPdex5YZbakTtO0uSDDcueSxdcBcZ-hx/view
+  history: https://drive.google.com/file/d/1nHmFKpjIJqakROUj19djURF7lnrT-Hs2/view
+- Drive none_seed0/manifest.json의 val은 48장이지만 results/TASK-005-manifest.json과
+  공통 3장, 서로 다른 45장이다. 전체 485개 파일명을 정렬하고 누수 수정 전
+  split_pairs(..., (0.9, 0.1, 0.0), seed=0)를 적용하면 Drive val 명단과
+  순서까지 48/48 일치한다. noise_seed0/manifest.json도 none과 완전히 같다.
+  none manifest: https://drive.google.com/file/d/1-0UDV2GEntpbqzUPDqY6KDuhIP-to_wY/view
+  noise manifest: https://drive.google.com/file/d/14HrqOPBLre7syDT_4Pq3OAPsNjcImXS4/view
+- 노트북은 /content/drive/MyDrive/Image_processing_final_Project에서 실행된다.
+  해당 Drive 폴더의 dataset.py에는 _split_train_val_without_content_overlap가
+  없고, 별도 test 폴더가 있을 때 일반 split_pairs를 사용한다. 이 파일은
+  누수 수정 전 버전이다.
+  Drive dataset.py: https://drive.google.com/file/d/1T0Fu8Ple0zeO6p2-wFV4C8m2E1fO3x-F/view
+- 따라서 위의 none 13.2222 dB, noise 13.5497 dB 및 +0.3275 dB는
+  TASK-005 누수 방지 분할의 성능 근거로 사용할 수 없다. Drive 코드 폴더를
+  수정된 저장소 버전으로 갱신하고, 기존 체크포인트를 재사용하지 않는 새
+  출력 폴더에서 none/noise를 다시 학습·평가해야 한다. 재실행 후 두 manifest의
+  val 48장 명단을 TASK-005와 대조하고 1에폭 loss를 먼저 확인할 것.
