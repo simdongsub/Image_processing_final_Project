@@ -1,0 +1,79 @@
+TASK-026 기록 · Ablation 효과와 비교 그림 검수
+날짜: 2026-12-05 (KST)
+입력: TASK-025 산출물(환호 Drive /content/drive/MyDrive/lowlight_evaluation_100ep_v1/{val,test}/)
+  summary.json, seed0/per_image.csv, seed0/*_comparison.png·*_dark.png·*_bright.png·모듈 맵
+방법: Colab에서 per_image.csv를 다시 집계해 summary.json과 대조하고, 같은 이미지(index)끼리 none 대비 차이를 계산.
+  학습·평가는 다시 실행하지 않음. 선정·해석은 val 기준이며 test 결과로 설정을 바꾸지 않음.
+
+[1. 재집계 대조와 누락 검사]
+- per_image.csv 평균과 summary.json의 최대 차이: val 1.8e-15, test 3.6e-15 → 일치(부동소수점 오차 수준)
+- 그림: val comparison 48 / dark 패치 48 / bright 패치 48 / 모듈 맵 288,
+        test comparison 15 / dark 15 / bright 15 / 모듈 맵 90
+  모듈 맵은 이미지당 6장(bright: brightness, noise: noise·mix, both: brightness·noise·mix)으로 누락 없음
+- 네 구성 파라미터 79,416개 동일(모듈은 학습 파라미터를 추가하지 않는 고정 연산)
+
+[2. 네 구성 표]
+val 48장
+mode    PSNR     SSIM     과노출비율   평탄잔차std  색평균오차  추론ms
+none    14.808   0.44171  3.94e-05    0.081632    0.15311    13.81
+bright  14.498   0.44566  4.60e-06    0.087187    0.15657    15.88
+noise   15.145   0.47562  1.13e-06    0.076213    0.15259    17.12
+both    14.687   0.47426  0           0.083333    0.15851    18.97
+
+test 15장
+mode    PSNR     SSIM     과노출비율   평탄잔차std  색평균오차  추론ms
+none    14.920   0.50515  1.09e-04    0.075620    0.14732    14.00
+bright  14.286   0.51027  7.22e-06    0.080781    0.15949    16.14
+noise   15.269   0.53879  1.28e-05    0.071248    0.14546    17.04
+both    14.360   0.53798  8.33e-07    0.078297    0.16302    19.21
+
+[3. none 대비 이미지별 차이] (같은 이미지끼리 비교, 괄호 안은 eval의 index)
+val 48장
+mode    ΔPSNR 평균  중앙     PSNR 개선   ΔSSIM 평균  SSIM 개선   최저 ΔPSNR             최고 ΔPSNR
+bright  -0.3104    -0.5091  16/48      +0.0039     28/48      496.png(20) -1.176   550.png(25) +0.859
+noise   +0.3363    +0.2856  48/48      +0.0339     48/48      472.png(17) +0.003   777.png(44) +0.928
+both    -0.1210    -0.3989  19/48      +0.0325     48/48      129.png(4)  -1.380   550.png(25) +1.762
+
+test 15장
+mode    ΔPSNR 평균  중앙     PSNR 개선   ΔSSIM 평균  SSIM 개선   최저 ΔPSNR             최고 ΔPSNR
+bright  -0.6335    -0.7762  2/15       +0.0051     10/15      111.png(1)  -1.191   55.png(8)   +0.620
+noise   +0.3495    +0.2894  15/15      +0.0336     15/15      179.png(3)  +0.100   665.png(9)  +0.883
+both    -0.5603    -0.7769  2/15       +0.0328     15/15      111.png(1)  -1.287   23.png(5)   +1.124
+
+결합 상호작용: ΔPSNR(both) − [ΔPSNR(bright) + ΔPSNR(noise)] 이미지 평균
+  val -0.1469 dB, test -0.2762 dB → 두 모듈 효과가 더해지지 않고, 결합이 합보다 나쁨
+
+[4. 효과 해석] (측정된 지표 범위로 제한. 육안 판단은 아래 5번 그림으로 확인할 것)
+noise(노이즈 선택적 평활화)
+- val·test 모든 이미지에서 PSNR과 SSIM이 함께 올라감(48/48, 15/15). 가장 작은 개선도 양수(+0.003, +0.100 dB)
+- 평탄 영역 잔차 표준편차가 줄어듦(val 0.0816→0.0762, test 0.0756→0.0712). 모듈 설계 목적(평탄부 노이즈 억제)과 맞는 방향
+- 대가: 추론 시간 +3.0~3.3 ms/장
+bright(밝기 혼합)
+- 과노출 비율을 크게 낮춤(val 3.9e-5→4.6e-6, test 1.1e-4→7.2e-6). 설계 목적(밝은 곳의 과한 증폭 억제)과 맞는 방향
+- 그러나 PSNR은 대부분 이미지에서 떨어짐(val 16/48, test 2/15만 개선). SSIM은 소폭 오르고 색 평균 오차는 커짐
+- TASK-015 예비 결과(PSNR −0.26 dB, 과노출 감소)와 같은 경향. 이 지표만으로 원인을 단정하지 않으며,
+  어두운 영역을 덜 밝히는지 여부는 비교 그림으로 확인 필요
+both(밝기 혼합 후 노이즈 평활화)
+- SSIM은 noise와 비슷하게 모든 이미지에서 개선(48/48, 15/15) → SSIM 개선은 noise 모듈에서 오는 것으로 보임
+- PSNR은 bright처럼 대부분 하락하고, 최고·최저 사례도 bright와 겹침(val 최고 550.png, test 최저 111.png)
+  → PSNR 패턴은 bright 모듈이 좌우하는 것으로 보임
+- 과노출 비율은 가장 낮지만 색 평균 오차는 가장 큼
+- 상호작용이 음수여서 두 모듈을 함께 쓰는 이점이 이 조건에서는 확인되지 않음
+
+결론: 이 실험 조건(100에폭·기본 모듈 설정·seed 0)에서는 noise 단독이 유일하게 PSNR·SSIM을 모두 개선했고,
+TASK-025에서 val 기준으로 noise를 최종 선정한 판단과 같다.
+
+[5. Before/After 대표 이미지] (test, 같은 이미지·같은 좌표)
+comparison 그림은 input / none / bright / noise / both / reference를 한 장에 나란히 보여 줌
+- noise 최대 개선: 665.png  → test/seed0/0009_comparison.png, 0009_dark.png, 0009_bright.png
+- noise 최소 개선: 179.png  → test/seed0/0003_comparison.png, 0003_dark.png
+- bright·both 최대 악화: 111.png → test/seed0/0001_comparison.png, 0001_dark.png, 0001_bright.png
+- both 최대 개선: 23.png    → test/seed0/0005_comparison.png
+- 모듈 맵: test/seed0/{index}_{mode}_{brightness|noise|mix}.png
+위 그림의 육안 확인과 성공·실패 원인 설명은 TASK-027에서 진행
+
+[6. 한계]
+- test 15장·seed 1개. 0.3 dB 수준 차이의 통계적 유의성은 확인하지 않음
+- bright·noise·both는 GPU 역전파가 비결정적이라 재학습 시 결과가 미세하게 다를 수 있음
+- 보조지표(과노출·평탄 잔차·색 오차)는 팀 설계 근사 지표이며 노이즈·색 왜곡의 완전한 측정이 아님
+- 모듈 하이퍼파라미터는 기본값만 사용. 다른 설정에서 bright·both의 결과가 달라질 수 있음
