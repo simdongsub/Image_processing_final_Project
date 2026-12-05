@@ -1,0 +1,43 @@
+TASK-024 실행 기록 · 결합(both) 본 학습
+날짜: 2026-12-05 (KST)
+담당: 환호 (팀 일정: 먼저 끝난 사람)
+실행: Google Colab, 환호 계정. colab/experiment.ipynb의 TASK-019 사전 검사 셀 실행 후,
+  같은 사전 검사 함수로 both만 실행하는 셀을 추가해 실행
+  (guard_output(Path(RUNS)); run_or_resume('both', EPOCHS, Path(RUNS)))
+  노트북의 TASK-022~024 셀은 bright·noise까지 함께 돌리므로 사용하지 않음
+코드: main 246843b(PR #9 병합본)와 같은 내용. TASK-021과 같은 Drive 코드·같은 출력 폴더
+  (출력 폴더의 코드 해시 표식이 TASK-021과 같아 guard_output 통과.
+   해시가 TASK-019 기록과 다른 이유는 줄바꿈 차이로, results/TASK-021-none.txt 참고)
+
+[조건] TASK-019 공통 계약 (TASK-021 none과 동일)
+mode both, epochs 100, batch 8, crop 128, lr 1e-4, Adam(weight_decay 1e-4), clip 0.1,
+seed 0, split_seed 0, val_ratio 0.1, num_workers 0, max_hours 3, 기본 EnhancementConfig
+데이터: /content/LOL (train 437 / val 48 / test 15, TASK-005 명단)
+출력: /content/drive/MyDrive/lowlight_runs_100ep_v1/both_seed0/last.pt
+
+[결과] (체크포인트 요약 셀 출력)
+complete: true
+epoch: 100
+elapsed: 11.62분 (학습 루프 기준. 준비·데이터 복사·사전 검사 시간 제외)
+gpu: Tesla T4, torch 2.14.1+cu130
+에폭별 (train_loss, val_loss):
+  1:   2.915426, 2.793953
+  10:  0.765082, 0.711741
+  100: 0.685186, 0.659799
+최저 val_loss: 0.656202 (91에폭)
+
+[확인]
+- 100에폭 학습 시간 11.62분은 TASK-021 none(11.28분)보다 약간 길고 TASK-019 추정 범위 안, 3시간 한도 안
+- 1에폭 loss가 TASK-015 bright 예비 학습 1에폭(2.9154 / 2.7940)과 비슷함.
+  both는 밝기 혼합 후 노이즈 평활화를 적용하므로 초반 값이 bright에 가까운 것은 자연스러움
+- run_or_resume이 manifest를 TASK-005 명단과 대조하고 complete·100에폭을 확인한 뒤 종료(오류 없음)
+- 비교에는 마지막(100에폭) 체크포인트를 사용. 최저 val 에폭(91)으로 바꾸지 않음
+- 모드별 loss는 서로 다른 출력으로 계산되므로 크기를 성능 비교에 쓰지 않음. 비교는 TASK-025의 PSNR·SSIM으로 함
+- both는 replicate 패딩 역전파가 GPU에서 비결정적이라 같은 조건으로 다시 학습해도 결과가 미세하게 다를 수 있음
+  (PR #9 TASK-017·019에서 noise 두 실행이 0.019dB 차이)
+- 공식 test 평가는 하지 않음(TASK-025에서 네 구성 일괄 평가)
+- 세션 중단 없이 한 번에 완료(재개 없음)
+
+[다음 단계 참고]
+- 환호 Drive의 lowlight_runs_100ep_v1에 none_seed0, both_seed0가 있음.
+  최종 평가 전 bright_seed0(TASK-022), noise_seed0(TASK-023)를 같은 폴더로 모아야 함
