@@ -1,0 +1,36 @@
+TASK-031 실행 기록 · seed 2 네 구성 본 학습
+날짜: 2026-12-05~06 (KST)
+담당: 현성
+실행: Google Colab, Tesla T4용 공통 본 학습 설정
+Drive: https://drive.google.com/drive/folders/1WArhrWsEDNyd-SQg6-1Ai-fTXb38MiiN
+
+[조건]
+mode none / bright / noise / both, epochs 100, batch 8, crop 128, lr 1e-4,
+seed 2, split_seed 0, val_ratio 0.1, num_workers 0, max_hours 3,
+기본 EnhancementConfig, 데이터 /content/LOL, 출력 /content/drive/MyDrive/lowlight_runs
+
+[검증]
+- 네 구성의 config.json에서 seed=2, split_seed=0, epochs=100 및 각 mode를 확인했다.
+- 네 history.json은 모두 100개 에폭이며 마지막 항목의 epoch가 100이다.
+- 네 last.pt 내부 checkpoint의 complete 값이 모두 true다.
+- 네 manifest.json의 원문 바이트가 동일해 같은 train/val/test 분할을 사용했다.
+- 각 폴더에 last.pt, history.json, timing.json, config.json, manifest.json이 모두 있다.
+- Drive 최종 갱신 시각 기준 2026-12-06 00:07 KST에 네 번째 실행까지 저장됐다.
+
+[결과]
+mode    final train_loss  final val_loss  best val_loss(epoch)  train loop
+none    0.7783868091      0.7358974985    0.7281584342 (96)    663.56초
+bright  0.7085817613      0.6694037632    0.6634752033 (96)    675.20초
+noise   0.7816545313      0.7393910935    0.7310863783 (96)    681.67초
+both    0.7081702812      0.6693783278    0.6631524268 (88)    688.90초
+
+네 실행의 학습 루프 합계는 2,709.33초(약 45.16분)다. 모드별 학습 loss의
+크기만으로 성능 우열을 정하지 않으며, 최종 비교에는 동일 test의 PSNR/SSIM을 사용한다.
+
+[현재 상태와 남은 작업]
+- seed 2 네 구성 본 학습은 완료됐다.
+- 현재 lowlight_runs 폴더에는 seed 2 네 구성만 확인된다.
+- TASK-031 전체 완료 기준인 seed 0/1/2 총 12개 complete=true와
+  `eval.py --seeds 0 1 2` 결과, 시드별 PSNR/SSIM 평균 및 ddof=0 표준편차 표는 미확인이다.
+- seed 0과 seed 1의 네 체크포인트를 같은 평가 경로에 모은 뒤 통합 평가하고,
+  시드별 값에서 평균과 모표준편차를 독립 재계산해야 한다.
