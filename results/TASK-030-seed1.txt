@@ -30,7 +30,27 @@ both    1     True      100    11.68   2.945831 / 2.862739    0.677924 / 0.66578
   (TASK-010의 재개=연속 동일성은 none 모드에서 확인)
 - 공식 test 평가는 하지 않음. TASK-031에서 seed 0·1·2 열두 개를 한 번에 평가
 
+[재검증 근거: 체크포인트·manifest SHA-256] (2026-12-06, Colab에서 환호 Drive 파일로 계산)
+폴더: /content/drive/MyDrive/lowlight_runs_100ep_v1/{mode}_seed{seed}/
+- 각 폴더의 last.pt를 torch.load로 열어 complete·epoch·settings.seed를 확인하고,
+  last.pt와 manifest.json의 SHA-256을 계산함
+- manifest.json SHA-256은 seed 0·1 모두 dae2330f2a9f2efa…로 시작하며,
+  TASK-019 기록의 확인 manifest SHA-256(dae2330f2a9f2efa8294012d6ad3ffd1d6e952bda8e326645ded35208f72ad44)과 같음
+  → seed 1 네 구성이 seed 0, TASK-017·019와 같은 분할을 사용함
+- noise_seed0은 현성에게 last.pt만 받아 복사했으므로 폴더에 manifest.json이 없음
+  (TASK-025에서 last.pt 안의 manifest가 none_seed0과 같음을 확인)
+
+run           complete  epoch  seed  last.pt SHA-256
+none_seed0    True      100    0     4051db0eb447fe112648a1f366d553e984547174784d1a115530e6e5e9f6b3be
+bright_seed0  True      100    0     58629d3c1011c26e07aa0ded1c0da342b64b86fbe1c52bdd2c36427db9a4db3d
+noise_seed0   True      100    0     a4384c8407224b3bb449a26d6c3681218d0ef9119fd12f842c4dd15f6ee51363
+both_seed0    True      100    0     cff0883f01a8826915069583496e3733e8ccc6fa6041d10b1f496d5865bbfc99
+none_seed1    True      100    1     0d196e39535c24ed2ac43e3a57d6773eb4155f40a7c2ba9017efdb219ff6f717
+bright_seed1  True      100    1     3bbe9f5d34f3d34eaa8582ea6ad5d0f629802ff66b8f3f9051a796b6289c722f
+noise_seed1   True      100    1     fa93fe9597e86ee4015b25fdd72ba311ecaa870cb85b8d2622ca1cd4210e43d4
+both_seed1    True      100    1     d62285ad29c1d240755a2d77b1f2da56bf35fb2d4a2cc2be5fc095cea5502c43
+
 [다음 단계]
-- 동섭 seed 2(TASK-031) 네 개를 같은 폴더(lowlight_runs_100ep_v1/{mode}_seed2/)로 모은 뒤
+- 동섭 seed 2(TASK-031, PR #16) 네 개를 같은 폴더(lowlight_runs_100ep_v1/{mode}_seed2/)로 모은 뒤
   eval.py --seeds 0 1 2로 평균·표준편차(ddof=0) 산출
 - 최종 모델은 TASK-025에서 val로 정한 noise를 유지. 시드 결과로 선정을 바꾸지 않음
