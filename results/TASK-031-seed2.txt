@@ -1,6 +1,6 @@
 TASK-031 실행 기록 · seed 2 네 구성 본 학습
 날짜: 2026-12-05~06 (KST)
-담당: 현성
+담당: 동섭
 실행: Google Colab, Tesla T4용 공통 본 학습 설정
 Drive: https://drive.google.com/drive/folders/1WArhrWsEDNyd-SQg6-1Ai-fTXb38MiiN
 
