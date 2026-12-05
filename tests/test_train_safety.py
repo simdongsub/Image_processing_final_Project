@@ -1,6 +1,6 @@
 """TASK-010(중단·재개)과 TASK-011(시간 한도·미완료 거부) 검증.
 
-train.py·eval.py는 수정하지 않는다. 합성 영상을 쓰므로 성능 수치가 아니다.
+합성 영상을 쓰므로 성능 수치가 아니다.
 - 중단: 3번째 에폭 학습 도중 예외를 일으켜 세션 종료를 흉내 낸다.
 - 시간: train.time을 가짜 시계로 바꿔 정확한 시점에 예산을 넘기게 한다.
 """
@@ -120,6 +120,7 @@ class ResumeTests(unittest.TestCase):
                 train.run(train.parser().parse_args(cli_args(root, interrupted)))
             saved = checkpoint(interrupted)
             self.assertEqual(saved['epoch'], 2)          # 부분 에폭은 버리고 마지막 완료 에폭만
+            self.assertEqual(saved['checkpoint_stage'], 'before_epoch')
             self.assertFalse(saved['complete'])
             self.assertEqual(len(saved['history']), 2)
             self.assertEqual(json.loads((interrupted / 'none_seed0/history.json').read_text()), saved['history'])
@@ -131,6 +132,7 @@ class ResumeTests(unittest.TestCase):
             run_cli('train.py', *cli_args(root, interrupted), '--resume')
             resumed, continuous = checkpoint(interrupted), checkpoint(root / 'continuous')
             self.assertTrue(resumed['complete'])
+            self.assertEqual(resumed['checkpoint_stage'], 'after_epoch')
             self.assertEqual(resumed['epoch'], 3)
             assert_same_state(self, resumed['model'], continuous['model'])
             assert_same_optimizer(self, resumed['optimizer'], continuous['optimizer'])
@@ -230,6 +232,28 @@ class TimeBudgetTests(unittest.TestCase):
             resumed = self.run_with_clock(root, output, 3 * 3600, resume=True)
             self.assertTrue(resumed['complete'])
             self.assertEqual(resumed['elapsed_seconds'], 12.0)   # 실제 소비 15초 중 12초만 기록
+
+
+class EpochTimingTests(unittest.TestCase):
+    def test_epoch_components_cover_checkpoint_and_storage(self):
+        torch.set_num_threads(1)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            make_data(root)
+            output = root/'runs'
+            run_cli('train.py', *cli_args(root, output, epochs=1))
+            rows = json.loads((output/'none_seed0/timing.json').read_text())
+            self.assertEqual(len(rows), 1)
+            row = rows[0]
+            self.assertEqual((row['epoch'], row['first_epoch']), (1, True))
+            self.assertEqual((row['train_batches'], row['validation_images']), (5, 1))
+            self.assertIsNone(row['peak_allocated_mib'])
+            self.assertIsNone(row['drive_save_seconds'])
+            parts = ('train_seconds','validation_seconds','checkpoint_create_seconds',
+                     'storage_seconds','other_seconds')
+            self.assertTrue(all(row[key] >= 0 for key in parts))
+            self.assertAlmostEqual(sum(row[key] for key in parts), row['total_epoch_seconds'], places=5)
+            self.assertTrue(checkpoint(output)['complete'])
 
 
 if __name__ == '__main__':

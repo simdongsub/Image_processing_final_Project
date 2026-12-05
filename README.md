@@ -1,6 +1,6 @@
 # 밝기·노이즈 인식 기반 저조도 이미지 복원
 
-영상처리 기말 프로젝트의 실행 가능한 초기 구현입니다. Zero-DCE를 직접 학습하고, 고정 필터 기반 밝기/노이즈 모듈의 효과를 동일 조건에서 비교합니다. 실제 LOL 성능 개선은 아직 검증하지 않았습니다.
+영상처리 기말 프로젝트의 실행 가능한 구현입니다. Zero-DCE를 직접 학습하고, 고정 필터 기반 밝기/노이즈 모듈의 효과를 동일 조건에서 비교합니다. none/noise 예비 학습은 누수 방지 분할로 재실행했으며, 네 구성의 최종 test 비교는 아직 진행 전입니다.
 
 ## 구성
 
@@ -61,10 +61,12 @@ python dataset.py \
 ## 학습
 
 ```bash
-python train.py --low-dir data/LOL/our485/low --high-dir data/LOL/our485/high --test-low-dir data/LOL/eval15/low --test-high-dir data/LOL/eval15/high --mode none --epochs 10 --lr 0.0001 --crop-size 128 --batch-size 8 --split-seed 0 --seed 0 --max_hours 3 --output results/runs
+python train.py --low-dir data/LOL/our485/low --high-dir data/LOL/our485/high --test-low-dir data/LOL/eval15/low --test-high-dir data/LOL/eval15/high --mode none --epochs 100 --lr 0.0001 --crop-size 128 --batch-size 8 --split-seed 0 --seed 0 --max_hours 3 --output results/runs
 ```
 
-`--mode`만 `bright`, `noise`, `both`로 바꾸어 반복합니다. 10에폭·128크롭은 실행 예시이며 본 실험의 확정값이 아닙니다. 가장 느린 구성의 T4 예비 측정 후 모든 구성의 에폭·크롭·배치를 동일하게 확정하세요. `--output`을 Drive 경로로 지정하면 에폭마다 Drive에 저장됩니다.
+`--mode`만 `bright`, `noise`, `both`로 바꾸어 반복합니다. TASK-019에서 공통 본 학습 조건을 100에폭·배치 8·크롭 128로 정했습니다. T4 실측과 시간 예산은 [실험 계획](docs/experiment_plan.md)에 있습니다. `--output`을 Drive 경로로 지정하면 에폭마다 Drive에 저장됩니다. 예비 실행·본 학습은 서로 다른 출력 폴더를 사용하세요.
+
+TASK-016~018 예비 검증에서는 Colab T4의 실제 LOL 배치로 4모드 한 스텝을 확인했습니다. 처음 실행한 none/noise는 구버전 분할로 무효 처리했고, 새 출력 폴더에서 누수 방지 분할로 재실행했습니다. 예비 결과와 검증 명단·실패 사례·GPU 메모리의 근거는 [검증 기록](results/TASK-016-018-local.txt)에 있습니다. 최종 성능은 네 구성의 공통 본 학습과 공식 test 평가 후 보고합니다.
 
 - `--split-seed`: 데이터 분할 고정용. 모든 시드 실험에서 유지합니다.
 - `--seed`: 모델 초기화와 증강·셔플용. 가산점 실험에서는 0, 1, 2로 변경합니다.

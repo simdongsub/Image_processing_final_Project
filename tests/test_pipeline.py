@@ -14,7 +14,7 @@ from torch.utils.data import RandomSampler, SequentialSampler
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from dataset import (ImagePair, LowLightDataset, audit_lol_splits,
                      create_lol_dataloaders, create_lol_datasets)
-from model import ZeroDCE, MODES
+from model import ZeroDCE, MODES, EnhancementConfig, gaussian
 from loss import ZeroDCELoss
 from eval import metrics
 
@@ -200,6 +200,71 @@ class PipelineTests(unittest.TestCase):
             count.append(sum(p.numel() for p in model.parameters()))
         self.assertEqual(len(set(count)),1)
         self.assertAlmostEqual(metrics(x,x)['ssim'],1,places=5)
+
+    def test_noise_map_suppresses_edges_and_caps_mix(self):
+        """TASK-016: 평탄부 잔차, 큰 에지, gain 및 mix 상한을 구분한다."""
+        torch.manual_seed(16)
+        torch.set_num_threads(1)
+        x = torch.full((1, 3, 64, 96), 0.15)
+        x[:, :, :, :48] += torch.randn(1, 1, 64, 48) * 0.025
+        x[:, :, :, 48:] = 0.8
+        x = x.clamp(0, 1).requires_grad_()
+        config = EnhancementConfig(noise_strength=100, max_gain=2,
+                                   edge_threshold=0.02, mix_max=0.35)
+        model = ZeroDCE('noise', config)
+        with torch.no_grad():
+            model.layers[-1].weight.zero_()
+            model.layers[-1].bias.fill_(-10)
+        output, curves, maps = model(x)
+        noise, mix = maps['noise'], maps['mix']
+        self.assertEqual(tuple(noise.shape), (1, 1, 64, 96))
+        self.assertEqual(tuple(mix.shape), (1, 1, 64, 96))
+        self.assertTrue(bool(torch.isfinite(noise).all() and torch.isfinite(mix).all()))
+        self.assertGreaterEqual(noise.detach().min().item(), 0)
+        self.assertGreaterEqual(mix.detach().min().item(), 0)
+        self.assertLessEqual(mix.detach().max().item(), config.mix_max + 1e-6)
+        self.assertGreater(noise[:, :, 12:52, 12:32].detach().mean().item(),
+                           noise[:, :, 12:52, 68:88].detach().mean().item() + 0.005)
+        self.assertLess(mix[:, :, 12:52, 47:49].detach().mean().item(),
+                        mix[:, :, 12:52, 12:32].detach().mean().item() * 0.5)
+        uncapped = ZeroDCE('noise', EnhancementConfig(noise_strength=2,
+                                                       max_gain=1, mix_max=1))
+        capped = ZeroDCE('noise', EnhancementConfig(noise_strength=2,
+                                                     max_gain=2, mix_max=1))
+        uncapped.load_state_dict(model.state_dict())
+        capped.load_state_dict(model.state_dict())
+        mix_gain1 = uncapped(x)[2]['mix'][:, :, 12:52, 12:32].detach().mean().item()
+        mix_gain2 = capped(x)[2]['mix'][:, :, 12:52, 12:32].detach().mean().item()
+        self.assertGreater(mix_gain2, mix_gain1)
+        self.assertTrue(bool(((output >= 0) & (output <= 1)).all()))
+        (output.mean() + noise.mean() + mix.mean() + curves.mean()).backward()
+        self.assertTrue(bool(torch.isfinite(x.grad).all()))
+        self.assertTrue(all(p.grad is not None and torch.isfinite(p.grad).all()
+                            for p in model.parameters()))
+
+    def test_both_applies_noise_after_brightness(self):
+        """TASK-018: 같은 가중치에서 밝기 혼합 뒤에 선택적 평활화한다."""
+        torch.manual_seed(18)
+        torch.set_num_threads(1)
+        x = torch.rand(2, 3, 24, 28) * 0.6
+        bright = ZeroDCE('bright')
+        both = ZeroDCE('both')
+        both.load_state_dict(bright.state_dict())
+        bright_output, bright_curves, _ = bright(x)
+        combined, combined_curves, maps = both(x)
+        expected = bright_output * (1 - maps['mix']) + gaussian(
+            bright_output, both.config.smooth_sigma) * maps['mix']
+        torch.testing.assert_close(combined, expected)
+        torch.testing.assert_close(combined_curves, bright_curves)
+        self.assertEqual(set(maps), {'brightness', 'noise', 'mix'})
+        self.assertEqual(tuple(combined.shape), tuple(x.shape))
+        self.assertEqual(tuple(combined_curves.shape), (2, 24, 24, 28))
+        self.assertEqual({sum(p.numel() for p in ZeroDCE(mode).parameters())
+                          for mode in MODES}, {79416})
+        loss, _ = ZeroDCELoss()(x, combined, combined_curves)
+        loss.backward()
+        self.assertTrue(all(p.grad is not None and torch.isfinite(p.grad).all()
+                            for p in both.parameters()))
 
     def test_end_to_end(self):
         with tempfile.TemporaryDirectory() as tmp:
