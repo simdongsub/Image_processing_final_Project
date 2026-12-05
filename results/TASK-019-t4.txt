@@ -1,0 +1,64 @@
+TASK-019 T4 실측·공통 본 학습 계약
+날짜: 2026-12-05 KST
+상태: TASK-019 완료, TASK-021~024의 100에폭 본 학습·최종 test는 별도
+
+근거:
+- T4 시간 보고서: https://drive.google.com/file/d/19oVODySnhLrkKFVG82urqqGustV3oQoJ/view
+- 후보 val summary: https://drive.google.com/file/d/12C3gXfK2yRpxJAzORBY0XKH3ZYNZ9PYo/view
+- 새 TASK-017 결과: https://drive.google.com/file/d/1u4UoJIn5RxTtDRa1YPFXGdJvb8g5xTnA/view
+- 실행 코드 합산 SHA-256: 5ef5d7c09674510c032938f91e4bd00b4c2fd59916111e28d54bb6b438a3336e
+- TASK-017·TASK-019 확인 manifest SHA-256: dae2330f2a9f2efa8294012d6ad3ffd1d6e952bda8e326645ded35208f72ad44
+  train/val/test 437/48/15, 명단은 results/TASK-005-manifest.json과 일치.
+- 기존 구분할 결과는 무효. 공식 test는 TASK-019에서 평가하지 않음.
+
+실측 조건: Tesla T4, seed=split_seed=0, LR=1e-4, Adam(weight_decay=1e-4),
+ZeroDCELoss, 기본 EnhancementConfig, batch=8, crop=128, num_workers=0,
+매 에폭 원본 크기 val 48장과 Drive 마운트 체크포인트 저장.
+출력의 Python·torch·CUDA 세부 버전은 이번 파일 산출물에서 확인할 수 없음.
+
+3에폭 시간 실측(초):
+mode      첫 에폭 전체   후속 2에폭 전체 중앙값   최대 CUDA 할당 MiB
+none      6.763         6.947                    351.97
+bright    7.002         6.662                    352.97
+noise     7.669         6.684                    351.97
+both      8.562         6.889                    351.97
+
+후속 2에폭 중앙값의 관측 최댓값은 none이지만 both와 차이가 0.059초이고
+에폭별 변동이 더 크므로 고정적인 속도 순위로 단정하지 않는다.
+가장 긴 관측 첫 에폭은 both 8.562초, 후속 에폭은 none 7.902초다.
+both 첫 에폭 구간: train 6.570초, val 1.936초, 체크포인트 생성 0.0149초,
+Drive 마운트 저장 0.0402초, 전체 8.562초. 구간은 중복 없이 합산된다.
+Drive 저장은 마운트 파일 연산 시간이며 원격 서버 동기화 완료 시간은 아니다.
+
+10에폭 후보 실측:
+mode      전체 학습 초   val PSNR dB   val SSIM   평탄 잔차 표준편차   추론 ms   파라미터
+none      65.56          14.9296       0.4492     0.07484             16.30     79,416
+bright    65.46          14.6695       0.4507     0.08301             18.05     79,416
+noise     68.10          15.1668       0.4831     0.06974             18.99     79,416
+
+noise는 none 대비 PSNR +0.2371 dB, SSIM +0.0340, 추론 +2.69 ms/장.
+bright는 PSNR -0.2601 dB. 10에폭 val 후보에서는 noise를 우선 추천한다.
+TASK-017의 별도 noise 실행은 15.1481 dB로 위 noise보다 0.0187 dB 낮다.
+코드 해시·분할·공통 설정은 같고 차이의 원인은 미확정이다. 한 실행의 차이를
+재현성 또는 통계적 유의성으로 해석하지 않는다.
+
+확정 본 학습 계약(2026-12-05 사용자 선택):
+- 네 구성 모두 100에폭, batch 8, crop 128, seed 0, split_seed 0,
+  LR 1e-4, Adam(weight_decay=1e-4), ZeroDCELoss, 기본 EnhancementConfig.
+- 같은 누수 방지 train/val 분할, 공식 test는 학습·후보 선정에 사용하지 않음.
+- 매 에폭 val, Drive 체크포인트. 새 출력: MyDrive/lowlight_runs_100ep_v1.
+- 10에폭에도 loss가 하강해 본 학습은 100에폭을 선택했다. 100에폭의
+  성능·수렴은 미측정이며 TASK-021~024 결과로 확인해야 한다.
+
+100에폭 시간은 실측 3에폭에서 추정:
+- 모드별 중앙값 방식: none 893.47초, bright 859.88초, noise 863.31초,
+  both 888.64초; 합계 3505.30초(58.42분).
+- 가장 느린 관측 에폭을 네 구성에 모두 적용한 보수적 시나리오:
+  구성당 1008.98초(16.82분), 네 구성 합계 4035.91초(67.27분).
+- 두 추정 모두 20% 변동 여유와 구성당 60초 재연결 여유 포함.
+  실행당 운영 목표 150분·교수님 상한 180분 이내로 예상. 세션 설치·데이터
+  복사·최종 평가는 별도이며 실제 100에폭 벽시계는 본 학습 후 확인한다.
+
+로컬 검증: .venv/bin/python -m unittest discover -s tests -q → 32 tests OK,
+Colab 노트북 코드 셀 문법 검사 및 git diff --check 통과. GPU 실험은 Drive
+산출물로 감사했으며 로컬에서 재실행하지 않았다.

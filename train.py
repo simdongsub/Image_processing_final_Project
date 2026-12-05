@@ -1,6 +1,7 @@
 """동일 조건 학습, 고정 분할 기록, 에폭 단위 재개."""
 import argparse
 from dataclasses import asdict
+import io
 import json
 from pathlib import Path
 import random
@@ -84,8 +85,23 @@ def run(args):
     (run_dir/'config.json').write_text(json.dumps(dict(settings=settings,module_config=asdict(config)),indent=2))
     wall_start = time.monotonic()
     budget = args.max_hours*3600
-    def save(epoch, complete):
+    timing_path = run_dir/'timing.json'
+    timings = json.loads(timing_path.read_text()) if args.resume and timing_path.exists() else []
+    if (args.resume and timings and history and saved.get('checkpoint_stage') == 'after_epoch'
+            and timings[-1]['epoch'] == start_epoch):
+        # 체크포인트에 기록된 elapsed는 직렬화 직전 값이므로 마지막 저장 시간을 보충합니다.
+        elapsed += max(0.0,timings[-1]['total_epoch_seconds']-history[-1]['seconds'])
+    is_drive_output = str(run_dir.resolve()).startswith('/content/drive/')
+
+    def synchronize():
+        if str(args.device).startswith('cuda'):
+            torch.cuda.synchronize(args.device)
+
+    def save(epoch, complete, stage):
+        synchronize()
+        serialization_start = time.monotonic()
         payload = dict(model=model.state_dict(),optimizer=optimizer.state_dict(),epoch=epoch,
+            checkpoint_stage=stage,
             elapsed_seconds=elapsed+time.monotonic()-wall_start,complete=complete,
             settings=settings,module_config=asdict(config),manifest=manifest,history=history,
             environment=dict(torch_version=torch.__version__,device=args.device,
@@ -93,15 +109,36 @@ def run(args):
             python_rng=random.getstate(),numpy_rng=np.random.get_state(),torch_rng=torch.get_rng_state(),
             cuda_rng=torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None,
             loader_rng=loaders['train'].generator.get_state())
+        buffer = io.BytesIO()
+        torch.save(payload,buffer)
+        checkpoint_seconds = time.monotonic()-serialization_start
+        storage_start = time.monotonic()
         temporary = run_dir/'last.tmp'
-        torch.save(payload,temporary); temporary.replace(checkpoint_path)
+        temporary.write_bytes(buffer.getvalue()); temporary.replace(checkpoint_path)
         (run_dir/'history.json').write_text(json.dumps(history,indent=2))
+        storage_seconds = time.monotonic()-storage_start
+        if complete and elapsed+time.monotonic()-wall_start > budget:
+            # 마지막 Drive 저장 중 한도를 넘었다면 평가 가능한 완료 상태로 남기지 않습니다.
+            payload['complete'] = False
+            payload['elapsed_seconds'] = elapsed+time.monotonic()-wall_start
+            retry_start = time.monotonic()
+            buffer = io.BytesIO()
+            torch.save(payload,buffer)
+            checkpoint_seconds += time.monotonic()-retry_start
+            retry_start = time.monotonic()
+            temporary.write_bytes(buffer.getvalue()); temporary.replace(checkpoint_path)
+            storage_seconds += time.monotonic()-retry_start
+        return checkpoint_seconds, storage_seconds
     for epoch in range(start_epoch,args.epochs):
         epoch_start = time.monotonic()
         if elapsed+epoch_start-wall_start >= budget:
             break
         # 중단 시 마지막 완료 에폭부터 재개합니다. 부분 에폭 가중치는 저장하지 않습니다.
-        save(epoch,False)
+        pre_checkpoint, pre_storage = save(epoch,False,'before_epoch')
+        synchronize()
+        if str(args.device).startswith('cuda'):
+            torch.cuda.reset_peak_memory_stats(args.device)
+        train_start = time.monotonic()
         model.train(); values = []
         for low in loaders['train']:
             if elapsed+time.monotonic()-wall_start >= budget:
@@ -115,16 +152,34 @@ def run(args):
             loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(),0.1)
             optimizer.step(); values.append(loss.item())
+        synchronize()
+        train_seconds = time.monotonic()-train_start
+        validation_start = time.monotonic()
         model.eval(); validation = []
         with torch.no_grad():
             for batch in loaders['val']:
                 low = (batch[0] if isinstance(batch,(list,tuple)) else batch).to(args.device)
                 enhanced,curves,_ = model(low)
                 validation.append(objective(low,enhanced,curves)[0].item())
+        synchronize()
+        validation_seconds = time.monotonic()-validation_start
+        peak_mib = torch.cuda.max_memory_allocated(args.device)/2**20 if str(args.device).startswith('cuda') else None
         history.append(dict(epoch=epoch+1,train_loss=float(np.mean(values)),
                             val_loss=float(np.mean(validation)),seconds=time.monotonic()-epoch_start))
-        save(epoch+1,epoch+1==args.epochs and elapsed+time.monotonic()-wall_start<=budget)
+        post_checkpoint, post_storage = save(epoch+1,epoch+1==args.epochs and elapsed+time.monotonic()-wall_start<=budget,'after_epoch')
+        total_seconds = time.monotonic()-epoch_start
+        timings.append(dict(epoch=epoch+1,train_seconds=train_seconds,
+            validation_seconds=validation_seconds,
+            checkpoint_create_seconds=pre_checkpoint+post_checkpoint,
+            storage_seconds=pre_storage+post_storage,
+            drive_save_seconds=pre_storage+post_storage if is_drive_output else None,
+            total_epoch_seconds=total_seconds,
+            other_seconds=max(0.0,total_seconds-train_seconds-validation_seconds-pre_checkpoint-post_checkpoint-pre_storage-post_storage),
+            peak_allocated_mib=peak_mib,first_epoch=(epoch==0),
+            train_batches=len(loaders['train']),validation_images=len(loaders['val'].dataset)))
+        timing_path.write_text(json.dumps(timings,indent=2))
         print(json.dumps(history[-1]),flush=True)
+        print(json.dumps({'timing':timings[-1]}),flush=True)
     print(f'체크포인트: {checkpoint_path}; 본 실험은 complete=true인 동일 에폭 실행만 비교하세요.')
 
 if __name__ == '__main__':
