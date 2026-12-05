@@ -1,0 +1,40 @@
+TASK-021 실행 기록 · 공통 조건 베이스라인(none) 본 학습
+날짜: 2026-12-05 (KST)
+담당: 환호
+실행: Google Colab, 환호 계정. colab/experiment.ipynb의 TASK-019 사전 검사 셀 → TASK-021 본 학습 셀
+코드: main 246843b(PR #9 병합본)와 같은 내용
+  Colab 사전 검사 코드 SHA-256: c07c36c2322fe0fdd59d4b0b86ad26b455458327d59196379dde9084ecffa4f6
+  TASK-019 기록의 5ef5d7c0…(LF)와 다른 이유: Drive 파일의 줄바꿈만 다름
+  (dataset.py는 LF, train/model/loss/eval.py는 Windows에서 올려 CRLF). 줄바꿈을 LF로 맞추면 5ef5d7c0…와 같음.
+  코드 내용 차이는 없음.
+
+[조건] TASK-019 공통 계약
+mode none, epochs 100, batch 8, crop 128, lr 1e-4, Adam(weight_decay 1e-4), clip 0.1,
+seed 0, split_seed 0, val_ratio 0.1, num_workers 0, max_hours 3, 기본 EnhancementConfig
+데이터: /content/LOL (train 437 / val 48 / test 15, TASK-005 명단)
+사전 검사: dataset.py 누수 수정 함수 확인, 전체 데이터 감사 통과(오류 없이 종료), TASK-005 명단 대조
+출력: /content/drive/MyDrive/lowlight_runs_100ep_v1/none_seed0/last.pt
+
+[결과] (체크포인트 요약 셀 출력)
+complete: true
+epoch: 100
+elapsed: 11.28분 (학습 루프 기준. 준비·데이터 복사·사전 검사 시간 제외)
+gpu: Tesla T4, torch 2.14.1+cu130
+에폭별 (train_loss, val_loss):
+  1:   2.909159, 2.768605
+  10:  0.848477, 0.793127
+  100: 0.757551, 0.724209
+최저 val_loss: 0.720307 (91에폭)
+
+[확인]
+- 1에폭 loss가 TASK-010 T4 실행, TASK-013(현성), TASK-017 재실행(동섭)과 소수 여섯째 자리까지 같음
+- 10에폭 loss가 TASK-013 예비 학습(0.8485 / 0.7931)과 같음
+  → 같은 분할·설정·코드로 학습됨
+- 100에폭 학습 시간 11.28분은 TASK-019 추정(구성당 약 14.9~16.8분, 여유 포함)보다 짧고 3시간 한도 안
+- 비교에는 팀 규칙대로 마지막(100에폭) 체크포인트를 사용. 최저 val 에폭(91)으로 바꾸지 않음
+- 공식 test 평가는 하지 않음(TASK-025에서 네 구성 일괄 평가)
+- 세션 중단 없이 한 번에 완료(재개 없음)
+
+[다음 단계 참고]
+- 최종 평가는 네 구성의 last.pt를 한 Drive의 같은 RUNS 폴더에 모아 같은 T4 세션에서 실행해야 함
+  (eval.py가 manifest 절대 경로·설정 일치를 검사하므로 모두 /content/LOL에서 학습한 체크포인트여야 함)
