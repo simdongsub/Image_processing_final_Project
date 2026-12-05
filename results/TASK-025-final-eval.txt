@@ -16,6 +16,13 @@ TASK-025 실행 기록 · 네 구성 최종 평가 (val → test)
 - both   (TASK-024, 환호)  complete=true, 100에폭
 eval.py의 계약 검사(완료 여부·mode/seed·설정·manifest·모듈 설정 일치)를 통과해 평가가 진행됨(종료 코드 0)
 
+[측정 조건]
+- 장비: Colab Tesla T4, 네 구성을 같은 세션에서 연속 평가
+- 이미지: val 48장, 공식 test(eval15) 15장. 원본 해상도 600×400 그대로(리사이즈·크롭 없음, TASK-004·005 감사 기준)
+- 학습 파라미터 수: 네 구성 모두 79,416개(모듈은 학습 파라미터가 없는 고정 연산)
+- 추론 시간: batch 1, 이미지별 warmup 3·반복 10회 forward 평균, CUDA 동기화, I/O·지표 계산 제외
+- 지표 정의: PSNR은 RGB MSE·data_range 1, SSIM은 RGB Gaussian 11×11·sigma 1.5·유효 영역(TASK-012에서 검증)
+
 [val 48장] (선정 기준. test 실행 전에 확인)
 mode     PSNR dB   SSIM     추론 ms/장
 none     14.8084   0.4417   13.81
@@ -52,7 +59,6 @@ both     -0.1210    -0.5603     +0.0326    +0.0329     +5.21 ms
 - test 15장, seed 1개(seed 0)로 학습. 0.3 dB 수준 차이의 통계적 유의성은 확인하지 않음
 - bright·noise·both는 replicate 패딩 역전파가 GPU에서 비결정적이라 재학습 시 결과가 미세하게 다를 수 있음
   (PR #9에서 같은 조건 noise 두 실행이 0.019 dB 차이)
-- 추론 시간은 batch 1, 이미지별 warmup 3·반복 10회 forward 평균(I/O·지표 계산 제외), 같은 T4 세션에서 측정
 - 과노출 비율·평탄 잔차·색 오차 등 보조지표와 이미지별 순위는 summary.json·per_image.csv·rankings.json에 저장됨
   (이 기록에는 PSNR·SSIM·추론 시간만 옮김)
 
