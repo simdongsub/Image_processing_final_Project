@@ -1,0 +1,56 @@
+TASK-030 실행 기록 · seed 1 네 구성 추가 실험 (가산점)
+날짜: 2026-12-06 (KST)
+담당: 환호 (TASK-029에서 팀이 추가 2시드 수행을 결정. seed 1은 환호, seed 2는 동섭)
+실행: Google Colab, 환호 계정, Tesla T4. colab/experiment.ipynb의 TASK-019 사전 검사 셀 실행 후,
+  같은 사전 검사 함수(common_args·verify_manifest·guard_output)로 --seed만 1로 바꿔 네 구성을 차례로 실행
+코드: main과 같은 내용. TASK-021~024와 같은 Drive 코드·같은 출력 폴더
+
+[조건] TASK-019 공통 계약에서 초기화 seed만 변경
+epochs 100, batch 8, crop 128, lr 1e-4, Adam(weight_decay 1e-4), clip 0.1,
+seed 1, split_seed 0(고정), val_ratio 0.1, num_workers 0, max_hours 3, 기본 EnhancementConfig
+데이터: /content/LOL (train 437 / val 48 / test 15, TASK-005 명단과 같음을 verify_manifest로 확인)
+출력: /content/drive/MyDrive/lowlight_runs_100ep_v1/{none,bright,noise,both}_seed1/last.pt
+
+[결과] (체크포인트 요약 셀 출력)
+mode    seed  complete  epoch  학습 분  1에폭 (train/val)       100에폭 (train/val)
+none    1     True      100    11.07   2.941643 / 2.847088    0.747834 / 0.732832
+bright  1     True      100    11.33   2.945775 / 2.862732    0.678800 / 0.668193
+noise   1     True      100    11.43   2.941696 / 2.847039    0.745103 / 0.731419
+both    1     True      100    11.68   2.945831 / 2.862739    0.677924 / 0.665782
+
+[확인]
+- 네 구성 모두 complete=true, 100에폭, settings.seed=1, manifest가 TASK-005 명단과 같음
+- 1에폭 loss가 seed 0과 다른 것은 초기화 seed가 바뀌었기 때문이며 정상
+  (none·noise끼리, bright·both끼리 비슷한 패턴은 seed 0과 같음)
+- 모두 3시간 한도 안
+- 세션 중단 1회: both seed1이 23에폭 완료 상태에서 연결이 끊김. 같은 셀을 다시 실행해
+  완료된 none·bright·noise는 재사용하고, both는 23에폭부터 --resume으로 이어서 100에폭 완료.
+  TASK-011에서 확인한 대로 끊긴 순간 진행 중이던 부분 에폭의 시간은 elapsed(11.68분)에 포함되지 않음
+- both는 GPU 역전파가 비결정적이라, 재개 없이 처음부터 돌렸을 때와 소수점 끝자리까지 같다고 보장하지 않음
+  (TASK-010의 재개=연속 동일성은 none 모드에서 확인)
+- 공식 test 평가는 하지 않음. TASK-031에서 seed 0·1·2 열두 개를 한 번에 평가
+
+[재검증 근거: 체크포인트·manifest SHA-256] (2026-12-06, Colab에서 환호 Drive 파일로 계산)
+폴더: /content/drive/MyDrive/lowlight_runs_100ep_v1/{mode}_seed{seed}/
+- 각 폴더의 last.pt를 torch.load로 열어 complete·epoch·settings.seed를 확인하고,
+  last.pt와 manifest.json의 SHA-256을 계산함
+- manifest.json SHA-256은 seed 0·1 모두 dae2330f2a9f2efa…로 시작하며,
+  TASK-019 기록의 확인 manifest SHA-256(dae2330f2a9f2efa8294012d6ad3ffd1d6e952bda8e326645ded35208f72ad44)과 같음
+  → seed 1 네 구성이 seed 0, TASK-017·019와 같은 분할을 사용함
+- noise_seed0은 현성에게 last.pt만 받아 복사했으므로 폴더에 manifest.json이 없음
+  (TASK-025에서 last.pt 안의 manifest가 none_seed0과 같음을 확인)
+
+run           complete  epoch  seed  last.pt SHA-256
+none_seed0    True      100    0     4051db0eb447fe112648a1f366d553e984547174784d1a115530e6e5e9f6b3be
+bright_seed0  True      100    0     58629d3c1011c26e07aa0ded1c0da342b64b86fbe1c52bdd2c36427db9a4db3d
+noise_seed0   True      100    0     a4384c8407224b3bb449a26d6c3681218d0ef9119fd12f842c4dd15f6ee51363
+both_seed0    True      100    0     cff0883f01a8826915069583496e3733e8ccc6fa6041d10b1f496d5865bbfc99
+none_seed1    True      100    1     0d196e39535c24ed2ac43e3a57d6773eb4155f40a7c2ba9017efdb219ff6f717
+bright_seed1  True      100    1     3bbe9f5d34f3d34eaa8582ea6ad5d0f629802ff66b8f3f9051a796b6289c722f
+noise_seed1   True      100    1     fa93fe9597e86ee4015b25fdd72ba311ecaa870cb85b8d2622ca1cd4210e43d4
+both_seed1    True      100    1     d62285ad29c1d240755a2d77b1f2da56bf35fb2d4a2cc2be5fc095cea5502c43
+
+[다음 단계]
+- 동섭 seed 2(TASK-031, PR #16) 네 개를 같은 폴더(lowlight_runs_100ep_v1/{mode}_seed2/)로 모은 뒤
+  eval.py --seeds 0 1 2로 평균·표준편차(ddof=0) 산출
+- 최종 모델은 TASK-025에서 val로 정한 noise를 유지. 시드 결과로 선정을 바꾸지 않음

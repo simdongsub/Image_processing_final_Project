@@ -39,7 +39,77 @@
 
 ## 아직 검증하지 않은 사항
 
-실제 LOL 데이터 호환성과 T4에서의 none 체크포인트 재개, TASK-019의 네 구성 예비 시간·3시간 예산을 확인했다. 100에폭 본 학습의 실제 시간·품질과 네 구성의 공식 test 성능은 아직 검증하지 않았다. 개선이 실패하면 밝기 저하, 에지 오인, 평활화에 따른 디테일 손실 등을 저장된 맵·확대 그림으로 분석한다.
+실제 LOL 데이터 호환성, T4에서의 중단·재개, 네 구성의 100에폭 본 학습(3시드)과 공식 test 평가는 모두 확인했다(아래 TASK-028). 남은 미검증 사항은 모듈 하이퍼파라미터를 기본값 외로 바꿨을 때의 효과, 더 많은 시드·이미지에서의 통계적 유의성, 다른 데이터셋으로의 일반화다.
+
+## TASK-028 · 최종 모델·실험 결과 동결 (2026-12-06)
+
+이 절의 값이 보고서·발표에 쓰는 **최종 결과**다. 이후 결과에 영향을 주는 코드·설정·데이터 변경은 하지 않는다. 예외는 구현 오류 수정뿐이며, 그 경우 영향받는 모든 구성을 같은 조건으로 다시 학습·평가하고 이 절을 갱신한다. test 결과를 보고 설정을 다시 고르지 않는다.
+
+### 최종 선정
+
+- **최종 모델: `noise` (노이즈 선택적 평활화 단독)**
+- 근거: PLAN.md 7.5절의 사전 규칙(공정 조건·시간·완료 통과 후 **val PSNR 주 지표**). seed 0 val PSNR이 noise 15.1447 > none 14.8084 > both 14.6874 > bright 14.4980 (TASK-025). 선정은 test 실행 전에 했고 test 결과로 바꾸지 않았다.
+- 3시드 val 평균으로도 noise가 1위(15.1758 ± 0.0725)라 선정은 그대로다(TASK-031).
+
+### 최종 결과표
+
+seed 0 (TASK-025, 같은 T4 세션에서 네 구성 평가)
+
+| 구성 | val PSNR | val SSIM | test PSNR | test SSIM | 추론 ms/장 (test) | 파라미터 |
+|---|---:|---:|---:|---:|---:|---:|
+| none | 14.8084 | 0.4417 | 14.9199 | 0.5051 | 14.00 | 79,416 |
+| bright | 14.4980 | 0.4457 | 14.2864 | 0.5103 | 16.14 | 79,416 |
+| **noise** | **15.1447** | **0.4756** | **15.2694** | **0.5388** | 17.04 | 79,416 |
+| both | 14.6874 | 0.4743 | 14.3596 | 0.5380 | 19.21 | 79,416 |
+
+3시드 (seed 0·1·2, 평균 ± 모표준편차 ddof=0, TASK-031)
+
+| 구성 | val PSNR | test PSNR | test SSIM | 추론 ms/장 (test) |
+|---|---:|---:|---:|---:|
+| none | 14.8663 ± 0.0721 | 15.0690 ± 0.1472 | 0.5074 ± 0.0016 | 14.42 ± 0.08 |
+| bright | 14.4974 ± 0.0910 | 14.3182 ± 0.1417 | 0.5113 ± 0.0009 | 16.56 ± 0.05 |
+| **noise** | **15.1758 ± 0.0725** | **15.3703 ± 0.1367** | **0.5407 ± 0.0014** | 17.47 ± 0.03 |
+| both | 14.7328 ± 0.0860 | 14.4684 ± 0.1407 | 0.5398 ± 0.0014 | 19.80 ± 0.06 |
+
+- 같은 seed끼리 비교한 test PSNR 차이(none 대비): noise +0.30 ± 0.04 dB, bright −0.75 ± 0.09 dB, both −0.60 ± 0.03 dB. 세 구성 모두 세 seed에서 부호가 같다.
+- 순위는 세 seed·val·test 모두 noise > none > both > bright로 같다.
+- 측정 조건: Colab Tesla T4, val 48장·test 15장 원본 600×400, batch 1, warmup 3·반복 10 forward 평균(I/O·지표 제외). PSNR은 RGB MSE·data_range 1, SSIM은 RGB Gaussian 11×11·sigma 1.5·유효 영역(TASK-012에서 독립 구현과 대조).
+
+### 동결 항목
+
+| 항목 | 값 |
+|---|---|
+| 코드 | main `5930769` 기준. `dataset.py`·`train.py`·`model.py`·`loss.py`·`eval.py` 합산 SHA-256(LF) `5ef5d7c09674510c032938f91e4bd00b4c2fd59916111e28d54bb6b438a3336e`. PR #9(`246843b`) 이후 이 다섯 파일은 바뀌지 않았다 |
+| 데이터·분할 | LOL `our485`(485쌍) → train 437 / val 48, 공식 `eval15` → test 15. split_seed 0, 같은 내용의 low/high는 같은 분할. 기준 명단 `results/TASK-005-manifest.json`(파일명 명단, 저장소 원본 SHA-256 `bc1e4dc45e97ed10e6bfcd4fe60ba2ac86b95232dc30c435602245643ef06020`). **학습 실행 폴더의 `manifest.json`**(train.py가 저장하는 절대 경로 명단, 12개 실행 모두 동일) SHA-256 `dae2330f2a9f2efa8294012d6ad3ffd1d6e952bda8e326645ded35208f72ad44`. 두 파일은 형식이 달라 해시가 다르며, 실행 명단이 기준 명단과 같음은 노트북의 `verify_manifest`로 확인했다 |
+| 학습 설정 | 100에폭, 배치 8, 크롭 128, LR 1e-4, Adam(weight_decay 1e-4), gradient clip 0.1, ZeroDCELoss(spatial 1·exposure 10·color 5·TV 200, 노출 목표 0.6), num_workers 0, max_hours 3, seed 0·1·2 |
+| 모듈 설정 | 기본 `EnhancementConfig`: g_min 0.2, kappa 1.0, noise_strength 5.0, max_gain 10.0, edge_threshold 0.1, mix_max 0.7, brightness_sigma 3.0, residual_sigma 1.0, smooth_sigma 0.8 (튜닝하지 않음) |
+| 체크포인트 | 환호 Drive `MyDrive/lowlight_runs_100ep_v1/{none,bright,noise,both}_seed{0,1,2}/last.pt` 12개, 모두 complete=true·100에폭. **최종 모델은 `noise_seed0/last.pt`** (SHA-256 `a4384c8407224b3bb449a26d6c3681218d0ef9119fd12f842c4dd15f6ee51363`). seed 0·1 해시는 `results/TASK-030-seed1.txt`, seed 2 해시는 아래 |
+| 평가 산출물 | 환호 Drive `MyDrive/lowlight_evaluation_100ep_v1/{val,test}` (seed 0), `MyDrive/lowlight_evaluation_3seed_v1/{val,test}` (3시드) |
+| 환경 | Google Colab Tesla T4, Python 3.13.16, torch 2.14.1+cu130, CUDA 13.0 (TASK-003) |
+
+seed 2 체크포인트 SHA-256 (동섭에게 받은 파일로 계산, Drive에 같은 파일을 올림)
+
+| run | last.pt SHA-256 |
+|---|---|
+| none_seed2 | `a23c1a1eb1a26757151e8162c465cfbc0c8bb0ee3d5e271b4456146c5cfcfc37` |
+| bright_seed2 | `765531962ba3e83b43845e1019a4a4133de918616d7333e1fb9c3cc914c3de1e` |
+| noise_seed2 | `c6b6546e046f2c218fa6bfdda2c1caf8dbd584cecbbec8f947e9ff67f651c4a3` |
+| both_seed2 | `517207acb52480e1ce60b3cc82d5cba659c399b173db6665588f07a63343dfea` |
+
+### 실패와 한계 (보고서에 함께 보고)
+
+- **bright는 실패했다.** 과노출 비율은 크게 줄였지만(test 1.1e-4 → 7.2e-6) 세 seed 모두 PSNR이 none보다 낮다.
+- **both는 결합 이점이 없었다.** SSIM 개선은 noise에서, PSNR 하락은 bright에서 오며, 결합 효과가 두 단독 효과의 합보다 나쁘다(seed 0 test 상호작용 −0.28 dB, TASK-026).
+- **noise의 한계:** 모든 이미지에서 PSNR·SSIM을 올렸지만, 네 구성 공통의 색 편차와 극저조도 저주파 색 얼룩은 고정 Gaussian 평활화로 해결되지 않는다(TASK-027 초안, PR #14 검토 중). 추론 시간은 약 3 ms/장 늘어난다.
+- test는 15장, seed는 3개다. 통계적 유의성 검정은 하지 않았고 "세 seed 모두 같은 방향"으로만 보고한다.
+- bright·noise·both는 GPU 역전파가 비결정적이라 재학습 시 결과가 미세하게 다를 수 있다(같은 조건 noise 두 실행 차이 0.019 dB, TASK-019). none은 재개·재실행 결과가 정확히 같다(TASK-010).
+- 모듈 하이퍼파라미터는 기본값만 썼다. bright·both가 다른 설정에서 나아질 가능성은 확인하지 않았다.
+- Zero-DCE 손실은 정답 영상을 쓰지 않는 비지도 손실이라, 손실 감소가 정답 기준 PSNR 상승을 보장하지 않는다(none 100에폭 val PSNR 14.81 < 10에폭 예비 14.93).
+- 세션이 에폭 중간에 끊기면 그 부분 에폭 시간은 학습 시간 기록에 빠진다(TASK-011). 본 학습에서는 both seed 1에서 한 번 재개했다.
+
+### 근거 기록
+
+`results/TASK-019-t4.txt`(공통 설정), `TASK-021-none.txt`·`TASK-022-bright.txt`·`TASK-023-noise.txt`·`TASK-024-both.txt`(seed 0 학습), `TASK-025-final-eval.txt`(최종 평가), `TASK-026-ablation.txt`(Ablation), `TASK-030-seed1.txt`·`TASK-031-seed2.txt`(추가 시드 학습), `TASK-031-3seed-eval.txt`(3시드 통계), `TASK-027-cases.txt`(사례 분석, PR #14).
 
 ## TASK-019 · 최저속 구성 시간 측정과 공통 설정 (완료: 2026-12-05)
 
