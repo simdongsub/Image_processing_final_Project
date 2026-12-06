@@ -16,22 +16,23 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
   * 0009(665.png, 부스 단말기 "11"·"12"): comparison, dark, brightness/noise/mix 맵
 원칙: test 결과를 본 뒤 하이퍼파라미터 재선정·재튜닝 금지
 
-[1. 사례 선정 기준 (test rankings.json의 none 대비 ΔPSNR 순위 기반)]
+[1. 사례 선정 기준 (test rankings.json 각 모드 내부의 none 대비 ΔPSNR 순위 기반)]
 - 상위(성공) 최소 2장 이상:
-  * 665.png (index 9):  noise 1위(+0.883 dB) / bright -0.492 / both -0.043 dB
-  * 23.png  (index 5):  both 1위(+1.124 dB) / bright +0.599 / noise +0.194 dB
-  * 55.png  (index 8):  bright 1위(+0.620 dB) / both 2위(+1.100 dB) / noise +0.135 dB
+  * 665.png (index 9):  noise 모드 내 개선폭 1위 사례(+0.883 dB) / bright -0.492 / both -0.043 dB
+  * 23.png  (index 5):  both 모드 내 개선폭 1위 사례(+1.124 dB) / bright +0.599 / noise +0.194 dB
+  * 55.png  (index 8):  bright 모드 내 개선폭 1위 사례(+0.620 dB) / both 모드 내 개선폭 2위 사례(+1.100 dB) / noise +0.135 dB
+                        (동일 이미지 내에서는 both +1.100 dB가 bright +0.620 dB보다 높음)
 - 하위(실패·악화) 2장:
-  * 111.png (index 1):  bright 최악(-1.191 dB) / both 최악(-1.287 dB) / noise +0.332 dB
-  * 79.png  (index 14): bright 2위 악화(-1.120 dB) / both 2위 악화(-1.280 dB) / noise +0.289 dB
-- 대표 일반 사례 (세 모드 모두 순위 정중앙 7~8/15위):
+  * 111.png (index 1):  bright·both 모드 내 악화폭 1위 사례(-1.191 / -1.287 dB) / noise +0.332 dB
+  * 79.png  (index 14): bright·both 모드 내 악화폭 2위 사례(-1.120 / -1.280 dB) / noise +0.289 dB
+- 대표 일반 사례 (세 모드 내부 순위 정중앙 7~8/15위):
   * 146.png (index 2):  bright 중앙값 8/15(-0.776 dB) / noise 7/15(+0.249 dB) / both 7/15(-0.880 dB)
-- 경계 사례 (noise 최소 개선):
-  * 179.png (index 3):  noise 최소(+0.100 dB) / bright -0.476 / both -0.542 dB
+- 경계 사례 (noise 모드 내 개선폭 최소):
+  * 179.png (index 3):  noise 모드 내 개선폭 최소 사례(+0.100 dB) / bright -0.476 / both -0.542 dB
 
 [2. 사례별 육안 분석 및 모듈·학습 관점 원인 해석]
 
-사례 A · 665.png (index 9, 0009_*) — 상위 성공 1 (noise 1위 +0.883 dB)
+사례 A · 665.png (index 9, 0009_*) — 상위 성공 1 (noise 모드 내 개선폭 1위 사례, +0.883 dB)
 - 확인 그림: 0009_comparison.png, 0009_dark.png, brightness/noise/mix 맵
 - 육안 관찰:
   * 극저조도 실내(단말기 "11"·"12", 의자, 테이블, 세로 줄무늬 벽)에서 none과 bright는
@@ -46,7 +47,7 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
     제거에 의도대로 작동(test 전체 평탄 잔차 std 0.0756 → 0.0712). 다만 4모드 모두
     정답(원목/중립 회색) 대비 연두·청녹빛 색 편차가 공통으로 잔존.
 
-사례 B · 23.png (index 5, 0005_*) — 상위 성공 2 (both 1위 +1.124 dB)
+사례 B · 23.png (index 5, 0005_*) — 상위 성공 2 (both 모드 내 개선폭 1위 사례, +1.124 dB)
 - 확인 그림: 0005_comparison.png (토토로 인형·의류 수납함)
 - 육안 관찰:
   * none은 흰 벽면과 하단 서랍장, 인형 주변을 지나치게 밝게 띄우면서 벽면·원단에
@@ -60,7 +61,7 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
     none이 배경을 과하게 끌어올린 장면에서는 밝기 억제 + 노이즈 제거가 시너지를 냄.
     단, 4모드 공통으로 정답(따뜻한 나무 프레임·중립 회색 인형) 대비 녹/청록 색 편차가 남음.
 
-사례 C · 55.png (index 8, 0008_*) — 상위 성공 3 (bright 1위 +0.620 dB / both 2위 +1.100 dB)
+사례 C · 55.png (index 8, 0008_*) — 상위 성공 3 (bright 모드 내 개선폭 1위 사례 +0.620 dB / both 모드 내 개선폭 2위 사례 +1.100 dB)
 - 확인 그림: 0008_comparison.png (흰색 수납장·술병/상자)
 - 육안 관찰:
   * test 15장 중 bright가 none보다 높은 드문 사례(2/15장 중 최고 +0.620 dB).
@@ -69,7 +70,7 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
   * 반면 4모드 모두 정답(짙은 남색 술병 상자·따뜻한 흰색 문짝) 대비 상자와
     내부 벽면이 녹색빛으로 치우치는 색 왜곡이 공통으로 남음.
 
-사례 D · 111.png (index 1, 0001_*) — 하위 실패 1 (bright 최악 -1.191 / both 최악 -1.287 dB)
+사례 D · 111.png (index 1, 0001_*) — 하위 실패 1 (bright·both 모드 내 악화폭 1위 사례, -1.191 / -1.287 dB)
 - 확인 그림: 0001_comparison.png, 0001_dark.png, 0001_bright.png, 0001_bright_brightness.png
 - 육안 관찰:
   * 장면은 싱크대 하부장 배관·경첩(극저조도), 타공 수저통(중간~명부), 창틀 주변.
@@ -89,7 +90,7 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
     덜 밝아진다. 또한 비지도 손실(exposure=0.6)의 색·밝기 기준과 정답 조도가 달라
     4모드 모두 차가운 푸른/회색 기가 남음.
 
-사례 E · 79.png (index 14, 0014_*) — 하위 실패 2 (bright 2위 악화 -1.120 / both 2위 악화 -1.280 dB)
+사례 E · 79.png (index 14, 0014_*) — 하위 실패 2 (bright·both 모드 내 악화폭 2위 사례, -1.120 / -1.280 dB)
 - 확인 그림: 0014_comparison.png, 0014_dark.png, 0014_bright_brightness.png
 - 육안 관찰:
   * 장면은 흰색 주방 유리 찬장과 선반 위 스테인리스 그릇·식기.
