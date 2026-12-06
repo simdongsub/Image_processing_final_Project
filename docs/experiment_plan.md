@@ -80,7 +80,7 @@ seed 0 (TASK-025, 같은 T4 세션에서 네 구성 평가)
 | 항목 | 값 |
 |---|---|
 | 코드 | main `5930769` 기준. `dataset.py`·`train.py`·`model.py`·`loss.py`·`eval.py` 합산 SHA-256(LF) `5ef5d7c09674510c032938f91e4bd00b4c2fd59916111e28d54bb6b438a3336e`. PR #9(`246843b`) 이후 이 다섯 파일은 바뀌지 않았다 |
-| 데이터·분할 | LOL `our485`(485쌍) → train 437 / val 48, 공식 `eval15` → test 15. split_seed 0, 같은 내용의 low/high는 같은 분할. 명단 `results/TASK-005-manifest.json`, manifest SHA-256 `dae2330f2a9f2efa8294012d6ad3ffd1d6e952bda8e326645ded35208f72ad44` |
+| 데이터·분할 | LOL `our485`(485쌍) → train 437 / val 48, 공식 `eval15` → test 15. split_seed 0, 같은 내용의 low/high는 같은 분할. 기준 명단 `results/TASK-005-manifest.json`(파일명 명단, 저장소 원본 SHA-256 `bc1e4dc45e97ed10e6bfcd4fe60ba2ac86b95232dc30c435602245643ef06020`). **학습 실행 폴더의 `manifest.json`**(train.py가 저장하는 절대 경로 명단, 12개 실행 모두 동일) SHA-256 `dae2330f2a9f2efa8294012d6ad3ffd1d6e952bda8e326645ded35208f72ad44`. 두 파일은 형식이 달라 해시가 다르며, 실행 명단이 기준 명단과 같음은 노트북의 `verify_manifest`로 확인했다 |
 | 학습 설정 | 100에폭, 배치 8, 크롭 128, LR 1e-4, Adam(weight_decay 1e-4), gradient clip 0.1, ZeroDCELoss(spatial 1·exposure 10·color 5·TV 200, 노출 목표 0.6), num_workers 0, max_hours 3, seed 0·1·2 |
 | 모듈 설정 | 기본 `EnhancementConfig`: g_min 0.2, kappa 1.0, noise_strength 5.0, max_gain 10.0, edge_threshold 0.1, mix_max 0.7, brightness_sigma 3.0, residual_sigma 1.0, smooth_sigma 0.8 (튜닝하지 않음) |
 | 체크포인트 | 환호 Drive `MyDrive/lowlight_runs_100ep_v1/{none,bright,noise,both}_seed{0,1,2}/last.pt` 12개, 모두 complete=true·100에폭. **최종 모델은 `noise_seed0/last.pt`** (SHA-256 `a4384c8407224b3bb449a26d6c3681218d0ef9119fd12f842c4dd15f6ee51363`). seed 0·1 해시는 `results/TASK-030-seed1.txt`, seed 2 해시는 아래 |
