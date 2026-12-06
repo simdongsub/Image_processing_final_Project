@@ -1,0 +1,74 @@
+TASK-031 기록 · 3시드(seed 0·1·2) 네 구성 통합 평가와 통계 (가산점)
+날짜: 2026-12-06 (KST)
+평가 실행: 환호 (Google Colab, Tesla T4, 같은 세션에서 12개 체크포인트 평가)
+학습: seed 0 = TASK-021~024 (none·bright·both 환호, noise 현성)
+      seed 1 = TASK-030 (환호)
+      seed 2 = TASK-031 학습 (동섭, results/TASK-031-seed2.txt)
+체크포인트 위치: 환호 Drive /content/drive/MyDrive/lowlight_runs_100ep_v1/{mode}_seed{0,1,2}/last.pt
+  seed 2는 동섭이 보낸 ZIP(폴더 4개)을 받아 같은 폴더에 올림. 올리기 전 PC에서 config.json(mode·seed 2·split_seed 0·
+  100에폭·배치 8·크롭 128·lr 1e-4)과 history.json(100에폭)을 확인했고, manifest.json SHA-256이
+  dae2330f2a9f2efa…로 seed 0·1·TASK-019와 같음을 확인함
+
+[1. 12개 체크포인트 확인] (Colab 확인 셀 출력)
+none·bright·noise·both × seed 0·1·2 모두
+  complete True, epoch 100, last.pt 안의 mode·seed가 폴더 이름과 같음,
+  manifest가 none_seed0과 같음 → "12개 모두 정상: True"
+
+[2. 평가 명령]
+python eval.py --runs /content/drive/MyDrive/lowlight_runs_100ep_v1 --seeds 0 1 2 \
+               --split {val|test} --output /content/drive/MyDrive/lowlight_evaluation_3seed_v1
+(기본값: --compare none bright noise both, --warmup 3, --repeats 10, device cuda)
+seed 0 단독 결과(TASK-025, lowlight_evaluation_100ep_v1)를 덮어쓰지 않도록 출력 폴더를 분리함
+
+[3. 결과: 평균 ± 모표준편차(ddof=0), 시드 3개]
+val 48장
+mode     PSNR dB            SSIM               추론 ms/장
+none     14.8663 ± 0.0721   0.4435 ± 0.0013    14.14 ± 0.23
+bright   14.4974 ± 0.0910   0.4466 ± 0.0008    16.25 ± 0.35
+noise    15.1758 ± 0.0725   0.4772 ± 0.0012    17.21 ± 0.30
+both     14.7328 ± 0.0860   0.4759 ± 0.0013    19.41 ± 0.44
+
+test 15장
+mode     PSNR dB            SSIM               추론 ms/장
+none     15.0690 ± 0.1472   0.5074 ± 0.0016    14.42 ± 0.08
+bright   14.3182 ± 0.1417   0.5113 ± 0.0009    16.56 ± 0.05
+noise    15.3703 ± 0.1367   0.5407 ± 0.0014    17.47 ± 0.03
+both     14.4684 ± 0.1407   0.5398 ± 0.0014    19.80 ± 0.06
+
+시드별 PSNR (seed 0 / 1 / 2)
+         val                          test
+none     14.8084 / 14.9679 / 14.8226  14.9199 / 15.2693 / 15.0178
+bright   14.4980 / 14.6085 / 14.3855  14.2864 / 14.5055 / 14.1629
+noise    15.1447 / 15.2760 / 15.1068  15.2694 / 15.5636 / 15.2780
+both     14.6874 / 14.8533 / 14.6577  14.3596 / 14.6671 / 14.3786
+
+[4. 독립 재계산]
+- 시드별 PSNR 세 값에서 numpy로 평균·표준편차(ddof=0)를 다시 계산해 summary의 aggregate와 같음을 확인
+  (Colab 셀과 로컬 재계산 모두. 마지막 자리 ±0.0001 차이는 4자리 반올림한 시드값을 쓴 때문)
+- seed 0 값이 TASK-025 단독 평가(val none 14.8084, test noise 15.2694 등)와 정확히 같음
+  → 같은 체크포인트를 같은 코드로 다시 평가했음을 확인
+- 표준편차는 "시드별 평균 PSNR 3개의 흩어짐"이며, 이미지 간 분산과 다름
+
+[5. none 대비 같은 seed끼리 차이 (PSNR dB)]
+         val: seed0 / 1 / 2 → 평균 ± std        test: seed0 / 1 / 2 → 평균 ± std
+bright   -0.3104 / -0.3594 / -0.4371 → -0.3690 ± 0.0522   -0.6335 / -0.7638 / -0.8549 → -0.7507 ± 0.0909
+noise    +0.3363 / +0.3081 / +0.2842 → +0.3095 ± 0.0213   +0.3495 / +0.2943 / +0.2602 → +0.3013 ± 0.0368
+both     -0.1210 / -0.1146 / -0.1649 → -0.1335 ± 0.0224   -0.5603 / -0.6022 / -0.6392 → -0.6006 ± 0.0322
+- 세 구성 모두 세 seed에서 차이의 부호가 같음 (noise는 항상 개선, bright·both는 항상 하락)
+- 순위가 세 seed·val·test 모두 noise > none > both > bright로 같음
+
+[6. 해석]
+- seed 0 하나로 본 TASK-025·026 결론(noise만 PSNR·SSIM 동시 개선, bright·both는 PSNR 하락)이
+  세 seed에서 그대로 재현됨
+- 구성 평균의 seed 간 표준편차(test 약 0.14 dB)와 비슷해 보이지만, 같은 seed끼리 짝지은 noise−none 차이는
+  0.26~0.35 dB로 흔들림이 작음(std 0.04 dB). seed가 바뀌면 none과 noise가 함께 오르내리기 때문
+- seed 3개로는 통계 검정의 의미가 약해 유의성 검정은 하지 않음. "세 seed 모두 같은 방향"으로만 보고
+- 추론 시간 순서(none < bright < noise < both)도 seed와 무관하게 같음. 파라미터 수는 네 구성 모두 79,416개
+
+[7. 선정과의 관계]
+- 최종 모델은 TASK-025에서 seed 0 val PSNR로 정한 noise를 유지. 3시드 결과로 선정을 바꾸지 않음
+  (3시드 val 평균으로도 noise가 1위라 결론은 같음)
+- 이 결과는 가산점 항목 "시드 3회 평균±표준편차"의 근거이며, 보고서 표에는 ddof=0을 명시
+
+[산출물 위치] 환호 Drive /content/drive/MyDrive/lowlight_evaluation_3seed_v1/{val,test}/
+  summary.json(runs 12개 + aggregate), seed{0,1,2}/per_image.csv·rankings.json·비교 그림
