@@ -1,30 +1,37 @@
 TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검증)
-날짜: 2026-12-05 (KST)
-담당: 현성 작성 (공동 검토·합의 대상: 동섭·현성·환호)
+날짜: 2026-12-05 (수정: 2026-12-06, KST)
+담당: 현성 작성 (검토: 환호, 공동 합의 대상: 동섭·현성·환호)
 입력 근거:
-- 정량 수치·순위: results/TASK-025-final-eval.txt, results/TASK-026-ablation.txt
+- 정량 수치·순위: results/TASK-025-final-eval.txt, results/TASK-026-ablation.txt,
+  lowlight_evaluation_100ep_v1/test/seed0/rankings.json
 - 평가 그림 위치: 환호 Drive lowlight_evaluation_100ep_v1/test/seed0/
   (https://drive.google.com/drive/folders/1hypHxqItpak49eGJHwmQTTohZTfwpaKa)
-- 육안 확인 그림(14장):
-  * 0001(111.png, 주방 하부장·수저통): comparison, dark, bright, brightness 맵 4장
-  * 0003(179.png, 전통 자수·노리개): comparison, dark 2종
-  * 0005(23.png, 토토로 인형·의류 수납함): comparison 1장
-  * 0008(55.png, 흰색 수납장·술병/상자): comparison 1장
-  * 0009(665.png, 부스 단말기 "11"·"12"): comparison, dark, brightness/noise/mix 맵 5장
+- 육안 확인 그림(총 7개 대표 장면, 19장):
+  * 0001(111.png, 주방 하부장·수저통): comparison, dark, bright, brightness 맵
+  * 0014(79.png, 주방 찬장·스테인리스 그릇): comparison, dark, brightness 맵
+  * 0002(146.png, 옷장·옷걸이·옷가지): comparison, dark
+  * 0003(179.png, 전통 자수·노리개): comparison, dark
+  * 0005(23.png, 토토로 인형·의류 수납함): comparison
+  * 0008(55.png, 흰색 수납장·술병/상자): comparison
+  * 0009(665.png, 부스 단말기 "11"·"12"): comparison, dark, brightness/noise/mix 맵
 원칙: test 결과를 본 뒤 하이퍼파라미터 재선정·재튜닝 금지
 
-[1. 사례 선정 기준 (TASK-026 none 대비 test ΔPSNR 순위 기반)]
-- noise 최대 개선 (성공 1): 665.png (test index 9, noise +0.883 dB)
-- both 최대 개선 (성공 2): 23.png (test index 5, both +1.124 dB)
-- bright 최대 개선 (참고): 55.png (test index 8, bright +0.620 dB)
-- bright·both 최대 악화 (실패): 111.png (test index 1, bright -1.191 dB, both -1.287 dB)
-- noise 최소 개선·경계 사례: 179.png (test index 3, noise +0.100 dB)
-※ 참고: per_image.csv 원파일은 이번 기록 작성 시 직접 열지 않았으며,
-  개별 이미지 ΔPSNR 수치는 results/TASK-026-ablation.txt 인용값이다.
+[1. 사례 선정 기준 (test rankings.json의 none 대비 ΔPSNR 순위 기반)]
+- 상위(성공) 최소 2장 이상:
+  * 665.png (index 9):  noise 1위(+0.883 dB) / bright -0.492 / both -0.043 dB
+  * 23.png  (index 5):  both 1위(+1.124 dB) / bright +0.599 / noise +0.194 dB
+  * 55.png  (index 8):  bright 1위(+0.620 dB) / both 2위(+1.100 dB) / noise +0.135 dB
+- 하위(실패·악화) 2장:
+  * 111.png (index 1):  bright 최악(-1.191 dB) / both 최악(-1.287 dB) / noise +0.332 dB
+  * 79.png  (index 14): bright 2위 악화(-1.120 dB) / both 2위 악화(-1.280 dB) / noise +0.289 dB
+- 대표 일반 사례 (세 모드 모두 순위 정중앙 7~8/15위):
+  * 146.png (index 2):  bright 중앙값 8/15(-0.776 dB) / noise 7/15(+0.249 dB) / both 7/15(-0.880 dB)
+- 경계 사례 (noise 최소 개선):
+  * 179.png (index 3):  noise 최소(+0.100 dB) / bright -0.476 / both -0.542 dB
 
 [2. 사례별 육안 분석 및 모듈·학습 관점 원인 해석]
 
-사례 A · 665.png (test index 9, 0009_*) — noise 최대 개선 (+0.883 dB)
+사례 A · 665.png (index 9, 0009_*) — 상위 성공 1 (noise 1위 +0.883 dB)
 - 확인 그림: 0009_comparison.png, 0009_dark.png, brightness/noise/mix 맵
 - 육안 관찰:
   * 극저조도 실내(단말기 "11"·"12", 의자, 테이블, 세로 줄무늬 벽)에서 none과 bright는
@@ -39,7 +46,7 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
     제거에 의도대로 작동(test 전체 평탄 잔차 std 0.0756 → 0.0712). 다만 4모드 모두
     정답(원목/중립 회색) 대비 연두·청녹빛 색 편차가 공통으로 잔존.
 
-사례 B · 23.png (test index 5, 0005_*) — both 최대 개선 (+1.124 dB)
+사례 B · 23.png (index 5, 0005_*) — 상위 성공 2 (both 1위 +1.124 dB)
 - 확인 그림: 0005_comparison.png (토토로 인형·의류 수납함)
 - 육안 관찰:
   * none은 흰 벽면과 하단 서랍장, 인형 주변을 지나치게 밝게 띄우면서 벽면·원단에
@@ -53,7 +60,16 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
     none이 배경을 과하게 끌어올린 장면에서는 밝기 억제 + 노이즈 제거가 시너지를 냄.
     단, 4모드 공통으로 정답(따뜻한 나무 프레임·중립 회색 인형) 대비 녹/청록 색 편차가 남음.
 
-사례 C · 111.png (test index 1, 0001_*) — bright·both 최대 악화 (-1.191 / -1.287 dB)
+사례 C · 55.png (index 8, 0008_*) — 상위 성공 3 (bright 1위 +0.620 dB / both 2위 +1.100 dB)
+- 확인 그림: 0008_comparison.png (흰색 수납장·술병/상자)
+- 육안 관찰:
+  * test 15장 중 bright가 none보다 높은 드문 사례(2/15장 중 최고 +0.620 dB).
+    흰 수납장 문짝·서랍이 넓은 면적을 차지하고, bright가 밝은 영역의 과증폭·
+    노이즈 튐을 완만히 눌러주어 none 대비 정돈된 톤을 유지함.
+  * 반면 4모드 모두 정답(짙은 남색 술병 상자·따뜻한 흰색 문짝) 대비 상자와
+    내부 벽면이 녹색빛으로 치우치는 색 왜곡이 공통으로 남음.
+
+사례 D · 111.png (index 1, 0001_*) — 하위 실패 1 (bright 최악 -1.191 / both 최악 -1.287 dB)
 - 확인 그림: 0001_comparison.png, 0001_dark.png, 0001_bright.png, 0001_bright_brightness.png
 - 육안 관찰:
   * 장면은 싱크대 하부장 배관·경첩(극저조도), 타공 수저통(중간~명부), 창틀 주변.
@@ -66,12 +82,41 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
     줄인 반면 경첩의 큰 저주파 색 얼룩은 Gaussian(sigma=0.8)으로 지워지지 않고
     흐릿하게 번져 보임.
 - 관점별 설명:
-  * 밝기·학습: g_min=0.2, kappa=1.0 기본값에서는 중간 밝기(B≈0.4~0.6)에도 복원 강도가
-    40~60% 수준으로 줄어 어두운 실내 전체가 덜 밝아짐. 또한 비지도 손실(exposure=0.6)의
-    색·밝기 기준과 정답 조도가 달라 4모드 모두 차가운 푸른/회색 기가 남음.
+  * 밝기·학습: brightness 맵 B는 입력 영상의 휘도를 Gaussian(brightness_sigma=3.0)으로
+    흐리게 만든 저주파 휘도이며, strength = g_min + (1 - g_min) * (1 - B)^kappa 식을
+    따른다. 기본값(g_min=0.2, kappa=1.0)에서는 입력의 흐린 휘도가 중간 수준(B=0.4~0.6)만
+    되어도 복원 강도가 52~68%(B=0.4→68%, 0.5→60%, 0.6→52%)로 줄어 어두운 실내 전체가
+    덜 밝아진다. 또한 비지도 손실(exposure=0.6)의 색·밝기 기준과 정답 조도가 달라
+    4모드 모두 차가운 푸른/회색 기가 남음.
 
-사례 D · 179.png (test index 3, 0003_*) — noise 최소 개선 경계 사례 (+0.100 dB)
-- 확인 그림: 0003_comparison.png, 0003_dark.png
+사례 E · 79.png (index 14, 0014_*) — 하위 실패 2 (bright 2위 악화 -1.120 / both 2위 악화 -1.280 dB)
+- 확인 그림: 0014_comparison.png, 0014_dark.png, 0014_bright_brightness.png
+- 육안 관찰:
+  * 장면은 흰색 주방 유리 찬장과 선반 위 스테인리스 그릇·식기.
+  * 0014_bright_brightness.png 맵을 보면 왼쪽 찬장 문짝과 오른쪽 선반·벽면 전체가
+    넓게 회색(중간 입력 휘도)으로 잡혀, 111.png와 같은 원인으로 bright·both가
+    찬장 전체를 none·정답보다 어둡고 칙칙하게 눌러 PSNR이 크게 하락(-1.120 / -1.280 dB).
+  * 0014_dark.png(스테인리스 그릇 위 어두운 선반 벽면)에서는 none·bright에서 선반
+    상단 평탄 벽면에 알록달록한 컬러 점잡음이 매우 강하게 증폭되고 그릇 테두리에도
+    녹색 노이즈 얼룩이 나타남. noise·both는 평탄 벽면의 거친 입자를 눈에 띄게
+    완화하면서 그릇 곡선 경계는 유지함(noise +0.289 dB, 중앙값).
+  * 단, 4모드 모두 스테인리스 그릇 표면의 녹색 색 편차와 찬장의 차가운 회백색 치우침이 잔존.
+
+사례 F · 146.png (index 2, 0002_*) — 대표 일반 사례 (세 모드 정중앙 7~8/15위)
+- 수치: bright -0.776 dB(중앙값 8/15), noise +0.249 dB(7/15), both -0.880 dB(7/15)
+- 확인 그림: 0002_comparison.png, 0002_dark.png (옷장 내부·옷걸이·옷가지)
+- 육안 관찰:
+  * test 15장 전체의 평균적 경향을 그대로 보여 주는 전형적인 일반 사례.
+  * 0002_comparison.png에서 화면 절반 이상을 차지하는 밝은 옷장 벽면이 bright·both에서
+    none 대비 약간 어둡고 회색빛으로 눌려 PSNR이 하락(-0.776 / -0.880 dB).
+  * 0002_dark.png(옷걸이 봉과 걸린 옷 어깨 부위)를 확대하면 none·bright에서 벽면과
+    어두운 옷감 위에 자잘한 컬러 입자 노이즈가 뚜렷한 반면, noise·both는 노란 옷걸이와
+    봉의 직선 경계를 잘 지키면서 벽면·옷감 입자를 매끈하게 완화함(noise +0.249 dB).
+  * 4모드 모두 정답(따뜻한 베이지 벽면·짙은 옷감) 대비 차가운 라벤더/회백색 색 편차와
+    어두운 옷의 채도 저하가 공통으로 나타남.
+
+사례 G · 179.png (index 3, 0003_*) — 경계 사례 (noise 최소 개선 +0.100 dB)
+- 확인 그림: 0003_comparison.png, 0003_dark.png (전통 자수·노리개)
 - 육안 관찰:
   * 정답(reference)은 짙은 갈색 원목 배경 위의 붉은 꽃 자수·전통 노리개 장식이나,
     4모드 모두 비지도 노출 목표(0.6) 영향으로 어두운 나무 배경까지 연한 베이지/
@@ -80,31 +125,21 @@ TASK-027 기록 · 성공·실패 사례 분석 (test 비교 그림 육안 검�
     줄이고 꽃 자수 경계는 유지하지만, 이미 4모드 전체에 배경 과증폭 오차가 크게
     깔려 있고 자수·매듭 디테일이 많아 PSNR 개선폭이 +0.100 dB로 제한됨.
 
-사례 E · 55.png (test index 8, 0008_*) — bright 최대 개선 참고 사례 (+0.620 dB)
-- 확인 그림: 0008_comparison.png (흰색 수납장·술병/상자)
-- 육안 관찰:
-  * test 15장 중 bright가 none보다 높은 드문 사례(2/15장 중 최고 +0.620 dB).
-    흰 수납장 문짝·서랍이 넓은 면적을 차지하고, bright가 밝은 영역의 과증폭·
-    노이즈 튐을 완만히 눌러주어 none 대비 정돈된 톤을 유지함.
-  * 반면 4모드 모두 정답(짙은 남색 술병 상자·따뜻한 흰색 문짝) 대비 상자와
-    내부 벽면이 녹색빛으로 치우치는 색 왜곡이 공통으로 남음.
-
 [3. 정량 지표와 육안 평가의 충돌 및 종합 한계]
 1. 과노출 지표·SSIM vs PSNR·육안 충돌 (bright):
    - bright는 test 과노출 비율을 93.4% 낮추고(1.09e-4 → 7.22e-6) SSIM도 소폭
-     올렸으나(+0.005), PSNR은 13/15장에서 하락(-0.634 dB)함. 111.png처럼 중간
-     밝기까지 어두워지는 부작용 때문에 정량(과노출 감소)과 실제 화질 체감이 엇갈림.
+     올렸으나(+0.005), PSNR은 13/15장에서 하락(-0.634 dB)함. 111.png·79.png처럼
+     입력의 흐린 휘도 B가 중간 수준인 실내 영역까지 복원 강도(52~68%)가 낮아져
+     정량(과노출 감소)과 실제 화질 체감이 엇갈림.
 2. PSNR·SSIM 전 이미지 개선 vs 색 왜곡 미교정 (noise):
    - noise는 val 48/48, test 15/15 전 이미지에서 PSNR(+0.350 dB)·SSIM(+0.034)을
-     개선하고 평탄부 입자를 확실히 줄였으나, 육안상 4모드 공통의 녹/청록 색 편차,
-     0001_dark 같은 극저조도 저주파 색 얼룩, 0003 같은 배경 과증폭은 남음.
+     개선하고 평탄부 입자를 확실히 줄였으나(665.png, 146.png, 79.png), 육안상 4모드
+     공통의 녹/청록·라벤더 색 편차, 111.png 경첩의 극저조도 저주파 색 얼룩, 179.png
+     배경 과증폭은 남음.
 3. 결합(both)의 장면 의존성:
-   - 23.png(0005)처럼 none 과증폭이 큰 장면에선 both가 최고 성능(+1.124 dB)을
-     내지만, 전체 평균에서는 bright 감쇠와 평활화 영향이 겹쳐 음의 상호작용
-     (test -0.276 dB)이 나타남.
+   - 23.png(0005)·55.png(0008)처럼 none 과증폭이 큰 장면에선 both가 최고 성능
+     (+1.124 / +1.100 dB)을 내지만, 전체 평균에서는 bright 감쇠와 평활화 영향이
+     겹쳐 음의 상호작용(test -0.276 dB)이 나타남.
 4. 재튜닝 금지 원칙 준수:
    - 위 한계(g_min/kappa 감쇠, sigma=0.8 한계, 비지도 색 손실 한계)는 보고서·발표의
      개선 분석 근거로만 사용하며, test 확인 후 설정을 재선정하지 않음.
-
-[다음 단계]
-- 동섭·환호 검토 합의 및 추가 시드(TASK-031) 여부 반영 후 `TASK-028` 최종 결과 동결.
