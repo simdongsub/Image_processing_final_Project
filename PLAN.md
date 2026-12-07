@@ -48,10 +48,9 @@
 | `dataset.py`, `model.py`, `loss.py` | 데이터, 네 구성, 비지도 손실 |
 | `train.py`, `eval.py` | 학습·재개·설정 기록, 평가·시각화 |
 | `colab/experiment.ipynb`, `colab/.gitkeep` | 코랩 실행 노트북 및 폴더 보존 |
-| `tests/test_pipeline.py` | 합성 데이터 파이프라인 검증 |
+| `tests/test_pipeline.py`, `test_model_loss.py`, `test_metrics.py`, `test_train_safety.py` | 합성 데이터 파이프라인·모델·손실·지표·재개·시간 한도 검증 |
 | `results/.gitkeep`, `docs/.gitkeep` | 결과·문서 폴더 보존; 실험 산출물 아님 |
 | `requirements.txt`, `.gitignore` | 의존성 범위, 환경·캐시 등 제외 규칙 |
-| `Untitled-1.ipynb` | 구조 설명 초안, 저장된 구문 오류 존재 |
 | `PLAN.md` | 이번에 작성한 일정·작업·완료 기준 |
 
 교수님 조건 대응: 동일 학습 조건/직접 학습/4구성 Ablation/Before-After/파라미터·시간/Drive 저장은 **구현은 있으나 실측 미충족**이다. 성공·실패 해석과 보고서·발표는 미작성이다. 3시드 반복은 가산점으로 필수 결과 확보 이후 수행한다. 세부 배점은 원문 확인 전 판단하지 않는다.
