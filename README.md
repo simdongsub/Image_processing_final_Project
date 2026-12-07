@@ -18,6 +18,31 @@ LOL 공식 test 15장, seed 0·1·2 평균 ± 표준편차(ddof=0), Colab Tesla 
 - 네 구성의 학습 파라미터 수는 모두 79,416개입니다. 모듈은 학습 파라미터가 없는 고정 연산입니다.
 - 동결한 코드·설정·체크포인트와 한계는 [실험 계획의 TASK-028](docs/experiment_plan.md)에 있습니다.
 
+## 재현 절차 (Colab T4)
+
+최종 결과는 아래 순서로 얻었습니다. ✅ 표시는 2026-12-05~06에 실제로 실행해 확인한 단계입니다.
+
+**검증된 환경:** Google Colab Tesla T4, Python 3.13.16, torch 2.14.1+cu130, CUDA 13.0. 로컬 단위 테스트는 Windows, Python 3.8.2, torch 2.4.1+cpu에서도 32개 모두 통과했습니다.
+
+1. **데이터 준비 ✅**: Hugging Face [`lol_dataset.zip`](https://huggingface.co/datasets/geekyrakshit/LoL-Dataset/resolve/main/lol_dataset.zip)을 받아 압축을 풉니다. Google Drive에 다음 구조로 올립니다(팀은 공유 LOL 폴더를 `MyDrive/data`에 바로가기로 추가했습니다).
+   ```text
+   MyDrive/data/LOL/
+     our485/low/   our485/high/   (학습 485쌍)
+     eval15/low/   eval15/high/   (공식 test 15쌍)
+   ```
+2. **코드 준비 ✅**: 이 저장소를 `MyDrive/Image_processing_final_Project`에 올립니다. `dataset.py`·`train.py`·`model.py`·`loss.py`·`eval.py`·`requirements.txt`와 `colab/`, `results/` 폴더가 필요합니다. 사전 검사 셀이 `results/TASK-005-manifest.json`으로 분할을 대조합니다.
+3. **Colab 실행 ✅**: Drive의 `colab/experiment.ipynb`를 Colab으로 열고 런타임을 **T4 GPU**로 바꿉니다. 노트북 맨 위의 순서표대로 셀을 하나씩 실행합니다("모두 실행" 금지).
+   - 준비: Drive 연결 → 데이터 복사(`/content/LOL`) → 공통 설정 → 맨 아래 **사전 검사**
+   - 본 학습: `# TASK-021`(none) → `# TASK-022~024`(bright·noise·both). 구성당 T4 약 11분
+   - 추가 시드: `# TASK-030~031` 셀을 `SEED_RUN = 1`, `2`로 각각 실행. seed당 약 45분
+   - 평가: seed 0 val → test 셀, 그다음 `# TASK-031 3시드 평가` 셀
+4. **재현 확인**: seed 0 none의 1에폭 loss가 **train 2.909159 / val 2.768605**면 같은 분할·설정·코드입니다(none은 재실행 결과가 정확히 같습니다). bright·noise·both는 GPU 역전파가 비결정적이라 소수점 끝자리가 조금 다를 수 있습니다. 최종 수치는 위 [최종 결과](#최종-결과-task-028-동결) 표와 비교하세요.
+5. **중단됐을 때 ✅**: 같은 셀들을 다시 실행하면 완료된 구성은 건너뛰고, 미완료 구성은 마지막 완료 에폭부터 이어서 학습합니다. 데이터는 반드시 `/content/LOL`에 복사해야 합니다. 체크포인트가 절대 경로 명단을 저장해서 경로가 다르면 재개·평가가 거부됩니다.
+
+**결과 위치:** 최종 체크포인트 12개는 팀 Drive(환호 계정)의 `MyDrive/lowlight_runs_100ep_v1/{none,bright,noise,both}_seed{0,1,2}/last.pt`에 있습니다. 평가 결과는 `MyDrive/lowlight_evaluation_100ep_v1`(seed 0)과 `MyDrive/lowlight_evaluation_3seed_v1`(3시드)에 있습니다. 팀원에게만 공유한 폴더이며, 파일별 SHA-256은 [TASK-028](docs/experiment_plan.md)과 `results/TASK-030-seed1.txt`에 있습니다. **최종 모델 파일은 `noise_seed0/last.pt`입니다.**
+
+**검증하지 않은 경로:** 아래 "학습"·"평가"의 로컬 명령(`data/LOL`, `results/runs`)은 합성 데이터 단위 테스트로만 확인했습니다. 실제 LOL 전체 학습은 Colab T4에서만 실행했습니다.
+
 ## 구성
 
 | 파일 | 기능 |
@@ -27,7 +52,9 @@ LOL 공식 test 15장, seed 0·1·2 평균 ± 표준편차(ddof=0), Colab Tesla 
 | loss.py | 공간 일관성·노출·색·곡선 TV 손실 |
 | train.py | 학습, 검증 손실, 실행 설정·분할 기록, 체크포인트 재개 |
 | eval.py | PSNR/SSIM·보조지표, 추론 시간·파라미터, 비교 그림·확대 패치·맵 |
-| colab/experiment.ipynb | Drive 연결과 네 구성 실행 예시 |
+| colab/experiment.ipynb | Colab 재현 노트북: 데이터 준비·사전 검사·본 학습·추가 시드·평가 셀 |
+| tests/ | 합성 데이터 단위 테스트(모델·손실·지표·재개·시간 한도) |
+| results/ | 작업별 실행 기록(TASK-004~032) |
 | docs/experiment_plan.md | 요구사항 구분, 실험 순서와 남은 작업 |
 
 ## 준비
@@ -52,9 +79,10 @@ data/LOL/
 
 ### LOL 데이터 출처와 검증 상태 (TASK-004)
 
-- **보유 데이터:** [공유 LOL 폴더](https://drive.google.com/drive/folders/1EVxcAMhHSJes04PDHd1U_vwCCtk51V8b)의 `our485`·`eval15` 구조와 수량·해상도는 원본 LOL(LOL-v1) 설명에 부합합니다. 실제 다운로드 출처가 이 배포본인지는 업로더의 확인이 필요합니다.
+- **실제 다운로드 출처:** Hugging Face [`geekyrakshit/LoL-Dataset`](https://huggingface.co/datasets/geekyrakshit/LoL-Dataset)의 [`lol_dataset.zip`](https://huggingface.co/datasets/geekyrakshit/LoL-Dataset/resolve/main/lol_dataset.zip)입니다. 원저자 Wei 등(BMVC 2018)의 LOL-v1 미러입니다(현성 확인, 2026-12-07).
+- **보유 데이터:** 위 파일을 [공유 LOL 폴더](https://drive.google.com/drive/folders/1EVxcAMhHSJes04PDHd1U_vwCCtk51V8b)에 올려 사용했습니다. `our485`·`eval15` 구조와 수량·해상도가 원본 LOL(LOL-v1) 설명과 같습니다.
 - **원저자 출처:** [Wei 등의 LOL 배포 페이지](https://daooshee.github.io/BMVC2018website/)에 원본 쌍 데이터 다운로드 링크가 있습니다. [원 논문](https://bmvc2018.org/contents/papers/0451.pdf)은 485개 학습 쌍, 15개 평가 쌍, 400×600 이미지로 설명합니다. 보유 파일도 2026-11-24 확인 결과 이 수량과 해상도입니다.
-- **접근·사용 조건:** 공유 폴더 원본 파일 읽기는 확인했습니다. 데이터 자체의 명시적인 라이선스·재배포 조건과 실제 다운로드 경로는 미확인입니다. 코드 저장소의 라이선스를 이미지 데이터에 적용한다고 가정하지 마세요. 데이터는 저장소에 올리지 않습니다.
+- **접근·사용 조건:** 배포 저장소(Hugging Face 메타데이터)에는 명시적인 라이선스 표기가 없습니다(`license: unknown`). 코드 저장소의 라이선스를 이미지 데이터에 적용한다고 가정하지 마세요. 데이터는 저장소에 올리지 않으며 재배포하지 않습니다.
 - **현재 검증 결과:** 학습 485쌍, 공식 평가 15쌍이 이름으로 모두 대응하고, 전체 1,000장이 600×400 PNG입니다. 원본 바이트의 PNG 서명·청크 CRC·종료 구조 오류와 분할 간 동일 바이트 중복은 0건입니다. 학습 `high`에는 서로 다른 파일명으로 저장된 동일 바이트 이미지가 66그룹 있어 분할 시 묶습니다. 2026-11-24 Colab에서 `dataset.py` CLI로 전체 1,000장의 Pillow 디코딩·쌍·분할 감사를 통과했습니다(종료 코드 0, `issues: []`). 상세 증거는 `results/TASK-004-audit.txt`와 `results/TASK-004-005-colab-audit.txt`에 있습니다.
 
 공유 폴더를 Colab 또는 로컬의 위 구조로 배치한 뒤 프로젝트 루트에서 다음 명령을 실행하세요. `python` 명령이 없는 환경에서는 `.venv/bin/python`처럼 프로젝트 Python 경로를 사용합니다.
