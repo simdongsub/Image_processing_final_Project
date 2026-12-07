@@ -33,7 +33,7 @@
 | 반복 통계 `eval.py` | 진행 중 | 시드별 집계·평균·모표준편차(ddof=0) 구현. 3시드 결과 없음 |
 | 합성 테스트 `tests/test_pipeline.py` | 로컬 검증 완료·팀 검토 대기 | TASK-006 당시 2개, TASK-004 확장 후 3개, TASK-005 분할·증강 검증 추가 후 5개 테스트 통과. 작업별 로그는 `results/TASK-006-unittest.txt`, `results/TASK-004-audit.txt`, `results/TASK-005-split.txt`에 저장. 실제 LOL 데이터 감사는 Colab에서 통과했으며 T4 학습·중단 후 재개 동일성은 별도 작업 |
 | 코랩 `colab/experiment.ipynb` | 진행 중 | Drive 마운트·데이터 로컬 복사·GPU 가용성 assert·학습/평가 셀 존재. 모든 execution_count=null, 출력 없음. T4 이름 강제 검사는 없음 |
-| 초안 `Untitled-1.ipynb` | 확인 필요 | 폴더 트리를 코드 셀로 실행한 SyntaxError가 저장되어 있음. 실행용은 colab/experiment.ipynb이며 초안의 용도 확인 필요 |
+| 초안 `Untitled-1.ipynb` | 삭제 | 2026-12-07 팀 합의로 삭제(코드·테스트 참조 없음). 실행용은 colab/experiment.ipynb |
 | 실제 LOL 데이터·학습 가중치 | 데이터 감사 통과·가중치 미확보 | 2026-11-24 공유 Drive LOL 학습 485쌍·평가 15쌍 확인. Colab 전체 1,000장 Pillow 디코딩·쌍·분할 감사 통과 (`results/TASK-004-005-colab-audit.txt`). 실제 다운로드 출처·사용 조건은 추가 확인 필요. 체크포인트 없음 |
 | 실측 결과·보고서·PPT | 미구현 | 저장소 results에는 작업 검증 로그만 있고 실제 평가표·그래프·보고서·PPT 없음. 외부 작성 여부는 별도 확인 |
 | 팀원·제안서·공지 원문 | 확인 필요 | 팀원은 동섭·현성·환호로 사용자 확인. 기존 담당·제안서 및 공지 원문은 미확인 |

@@ -100,7 +100,7 @@ seed 2 체크포인트 SHA-256 (동섭에게 받은 파일로 계산, Drive에 �
 
 - **bright는 실패했다.** 과노출 비율은 크게 줄였지만(test 1.1e-4 → 7.2e-6) 세 seed 모두 PSNR이 none보다 낮다.
 - **both는 결합 이점이 없었다.** SSIM 개선은 noise에서, PSNR 하락은 bright에서 오며, 결합 효과가 두 단독 효과의 합보다 나쁘다(seed 0 test 상호작용 −0.28 dB, TASK-026).
-- **noise의 한계:** 모든 이미지에서 PSNR·SSIM을 올렸지만, 네 구성 공통의 색 편차와 극저조도 저주파 색 얼룩은 고정 Gaussian 평활화로 해결되지 않는다(TASK-027 초안, PR #14 검토 중). 추론 시간은 약 3 ms/장 늘어난다.
+- **noise의 한계:** 모든 이미지에서 PSNR·SSIM을 올렸지만, 네 구성 공통의 색 편차와 극저조도 저주파 색 얼룩은 고정 Gaussian 평활화로 해결되지 않는다(TASK-027). 추론 시간은 약 3 ms/장 늘어난다.
 - test는 15장, seed는 3개다. 통계적 유의성 검정은 하지 않았고 "세 seed 모두 같은 방향"으로만 보고한다.
 - bright·noise·both는 GPU 역전파가 비결정적이라 재학습 시 결과가 미세하게 다를 수 있다(같은 조건 noise 두 실행 차이 0.019 dB, TASK-019). none은 재개·재실행 결과가 정확히 같다(TASK-010).
 - 모듈 하이퍼파라미터는 기본값만 썼다. bright·both가 다른 설정에서 나아질 가능성은 확인하지 않았다.
@@ -109,7 +109,7 @@ seed 2 체크포인트 SHA-256 (동섭에게 받은 파일로 계산, Drive에 �
 
 ### 근거 기록
 
-`results/TASK-019-t4.txt`(공통 설정), `TASK-021-none.txt`·`TASK-022-bright.txt`·`TASK-023-noise.txt`·`TASK-024-both.txt`(seed 0 학습), `TASK-025-final-eval.txt`(최종 평가), `TASK-026-ablation.txt`(Ablation), `TASK-030-seed1.txt`·`TASK-031-seed2.txt`(추가 시드 학습), `TASK-031-3seed-eval.txt`(3시드 통계), `TASK-027-cases.txt`(사례 분석, PR #14).
+`results/TASK-019-t4.txt`(공통 설정), `TASK-021-none.txt`·`TASK-022-bright.txt`·`TASK-023-noise.txt`·`TASK-024-both.txt`(seed 0 학습), `TASK-025-final-eval.txt`(최종 평가), `TASK-026-ablation.txt`(Ablation), `TASK-030-seed1.txt`·`TASK-031-seed2.txt`(추가 시드 학습), `TASK-031-3seed-eval.txt`(3시드 통계), `TASK-027-cases.txt`(성공·실패 사례 분석).
 
 ## TASK-019 · 최저속 구성 시간 측정과 공통 설정 (완료: 2026-12-05)
 
